@@ -2,9 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#059669">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="تيار بلس">
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/png" href="/icons/tayar-icon-192.png">
     <link rel="apple-touch-icon" href="/icons/tayar-icon-192.png">
@@ -347,7 +351,7 @@
     <div class="flex min-w-0 flex-1 flex-col">
 
         {{-- TailAdmin Topbar --}}
-        <header class="sticky top-0 z-30 flex h-[70px] items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 lg:px-6 print:hidden">
+        <header class="sticky top-0 z-30 flex min-h-[60px] lg:h-[70px] items-center justify-between gap-2.5 border-b border-gray-200 bg-white/95 backdrop-blur-xs px-3.5 lg:px-6 pwa-safe-top print:hidden">
             <div class="flex min-w-0 items-center gap-3">
                 {{-- Mobile Menu Toggle --}}
                 <button type="button" @click="mobileOpen = true"
@@ -513,10 +517,95 @@
         @endif
 
         {{-- Main Content Container --}}
-        <main class="mx-auto w-full max-w-screen-2xl flex-1 p-4 lg:p-6">
+        <main class="mx-auto w-full max-w-screen-2xl flex-1 p-3.5 pb-24 sm:p-4 sm:pb-24 lg:p-6 lg:pb-6">
             @yield('content')
         </main>
     </div>
+
+    {{-- Mobile PWA Bottom Navigation Bar (Phones & Tablets < lg only; Desktop untouched) --}}
+    @php
+        $moreMenuActive = request()->routeIs('vouchers.*', 'purchases.*', 'suppliers.*', 'employees.*', 'stocktake.*', 'settings.*');
+    @endphp
+    <nav aria-label="التنقل السريع للجوال"
+         class="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,23,42,0.06)] lg:hidden print:hidden pwa-safe-bottom">
+        <div class="grid grid-cols-5 items-center px-1.5 py-1">
+            @can('pos.sell')
+                <a href="{{ route('pos.index') }}"
+                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-emerald-700 font-bold transition active:scale-95">
+                    <span class="flex h-8 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+                        <svg class="h-4.5 w-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                    </span>
+                    <span class="text-[10px] leading-tight">الكاشير</span>
+                </a>
+            @else
+                <a href="{{ route('vouchers.index') }}"
+                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition active:scale-95 {{ request()->routeIs('vouchers.*') ? 'text-emerald-700 font-bold' : 'text-gray-500 font-medium' }}">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/>
+                    </svg>
+                    <span class="text-[10px] leading-tight">السندات</span>
+                </a>
+            @endcan
+
+            <a href="{{ route('orders.index') }}"
+               class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition active:scale-95 {{ request()->routeIs('orders.*') ? 'text-emerald-700 font-bold' : 'text-gray-500 font-medium' }}">
+                <span class="flex h-7 w-10 items-center justify-center rounded-xl {{ request()->routeIs('orders.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                </span>
+                <span class="text-[10px] leading-tight">الفواتير</span>
+            </a>
+
+            <a href="{{ route('customers.index') }}"
+               class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition active:scale-95 {{ request()->routeIs('customers.*') ? 'text-emerald-700 font-bold' : 'text-gray-500 font-medium' }}">
+                <span class="flex h-7 w-10 items-center justify-center rounded-xl {{ request()->routeIs('customers.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                </span>
+                <span class="text-[10px] leading-tight">العملاء</span>
+            </a>
+
+            @can('products.manage')
+                <a href="{{ route('products.index') }}"
+                   class="relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition active:scale-95 {{ request()->routeIs('products.*') ? 'text-emerald-700 font-bold' : 'text-gray-500 font-medium' }}">
+                    <span class="relative flex h-7 w-10 items-center justify-center rounded-xl {{ request()->routeIs('products.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                        @if ($lowStockCount > 0)
+                            <span class="absolute -top-0.5 right-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+                        @endif
+                    </span>
+                    <span class="text-[10px] leading-tight">المنتجات</span>
+                </a>
+            @else
+                <a href="{{ route('vouchers.index') }}"
+                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition active:scale-95 {{ request()->routeIs('vouchers.*') ? 'text-emerald-700 font-bold' : 'text-gray-500 font-medium' }}">
+                    <span class="flex h-7 w-10 items-center justify-center rounded-xl {{ request()->routeIs('vouchers.*') ? 'bg-emerald-50 text-emerald-700' : '' }}">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/>
+                        </svg>
+                    </span>
+                    <span class="text-[10px] leading-tight">السندات</span>
+                </a>
+            @endcan
+
+            <button type="button"
+                    @click="mobileOpen = true"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition active:scale-95 cursor-pointer {{ $moreMenuActive ? 'text-emerald-700 font-bold' : 'text-gray-500 font-medium' }}">
+                <span class="flex h-7 w-10 items-center justify-center rounded-xl {{ $moreMenuActive ? 'bg-emerald-50 text-emerald-700' : '' }}">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </span>
+                <span class="text-[10px] leading-tight">المزيد</span>
+            </button>
+        </div>
+    </nav>
 </div>
 </body>
 </html>

@@ -2,9 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#059669">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="تيار بلس">
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/png" href="/icons/tayar-icon-192.png">
     <link rel="apple-touch-icon" href="/icons/tayar-icon-192.png">
@@ -27,7 +31,7 @@
 
     <!-- Toast Notification -->
     <div x-show="toast.show" x-transition style="display: none;"
-         class="fixed bottom-4 left-4 z-50 max-w-md px-4 py-3 rounded-2xl shadow-lg border text-xs font-bold flex items-center gap-2.5"
+         class="fixed bottom-20 lg:bottom-4 inset-x-3 lg:inset-x-auto lg:left-4 z-50 lg:max-w-md px-4 py-3 rounded-2xl shadow-lg border text-xs font-bold flex items-center gap-2.5"
          :class="{
             'bg-emerald-600 text-white border-emerald-700': toast.type === 'success',
             'bg-rose-600 text-white border-rose-700': toast.type === 'error',
@@ -168,10 +172,66 @@
     </div>
 
     <!-- Main POS Workspace -->
-    <div x-show="initialized && terminalToken" style="display: none;" class="min-h-screen lg:h-screen flex flex-col">
+    <div x-show="initialized && terminalToken" style="display: none;" class="h-[100dvh] lg:h-screen flex flex-col overflow-hidden">
 
-        <!-- Top Bar -->
-        <header class="bg-slate-900 text-white px-3.5 lg:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 shrink-0">
+        <!-- Compact Native Mobile Header (Phones & Tablets < lg only) -->
+        <header class="flex lg:hidden bg-slate-900 text-white px-3 py-2.5 items-center justify-between gap-2 border-b border-slate-800 shrink-0 pwa-safe-top">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="relative inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-mono font-bold tabular-nums shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full" :class="isOnline ? 'bg-white' : 'bg-rose-300 animate-pulse'"></span>
+                    <span x-text="terminalCode || 'T01'"></span>
+                </span>
+                <div class="min-w-0">
+                    <div class="font-bold text-xs leading-tight text-white truncate" x-text="storeSettings.name || '{{ $store->name }}'"></div>
+                    <button type="button" @click="openShiftModal()"
+                            class="mt-0.5 flex items-center gap-1 text-[10px] font-semibold truncate cursor-pointer"
+                            :class="activeShift ? 'text-sky-300' : 'text-rose-300'">
+                        <span x-show="activeShift" class="tabular-nums">الدرج: <strong x-text="fmtMoney(activeShift?.expected_cash || 0)"></strong> <span x-text="currencySymbol()"></span></span>
+                        <span x-show="!activeShift" class="underline">اضغط لفتح الوردية</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" @click="openCameraScanner()"
+                        class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-[11px] font-bold shadow-xs cursor-pointer"
+                        title="مسح الباركود بكاميرا الجوال">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                        <circle cx="12" cy="13" r="4"/>
+                    </svg>
+                    <span>مسح</span>
+                </button>
+
+                <button type="button" @click="syncNow(true)" :disabled="isSyncing"
+                        class="relative inline-flex items-center justify-center w-9 h-9 rounded-xl border transition-colors cursor-pointer"
+                        :class="outboxCount > 0 ? 'bg-amber-500/20 border-amber-500/40 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-200'"
+                        title="مزامنة الآن">
+                    <svg class="w-4 h-4" :class="isSyncing ? 'animate-spin' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                        <path d="M3 3v5h5" />
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                        <path d="M16 16h5v5" />
+                    </svg>
+                    <span x-show="outboxCount > 0"
+                          class="absolute -top-1 -left-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold flex items-center justify-center tabular-nums"
+                          x-text="outboxCount"></span>
+                </button>
+
+                <button type="button" @click="modal = 'mobile_tools'"
+                        class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 active:bg-slate-700 cursor-pointer"
+                        aria-label="أدوات الكاشير">
+                    <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <circle cx="12" cy="5" r="1.5" fill="currentColor"/>
+                        <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+                        <circle cx="12" cy="19" r="1.5" fill="currentColor"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Desktop Top Bar (100% Untouched on Computer Screens >= lg) -->
+        <header class="hidden lg:flex bg-slate-900 text-white px-3.5 lg:px-5 py-2.5 flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 shrink-0">
             <div class="flex flex-wrap items-center gap-2.5">
                 <div class="flex items-center gap-2.5">
                     <span class="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-xs font-mono font-bold tabular-nums shadow-xs" x-text="terminalCode || 'T01'"></span>
@@ -327,14 +387,15 @@
         </div>
 
         <!-- Split Workspace: Right = Catalog / Search / Quick Pick, Left = Active Cart & Checkout -->
-        <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-3.5 lg:p-4 overflow-hidden min-h-0">
+        <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 p-2.5 sm:p-3.5 lg:p-4 overflow-hidden min-h-0">
 
             <!-- Catalog, Barcode & Quick Pick Column -->
-            <section class="lg:col-span-6 xl:col-span-7 flex flex-col gap-3.5 min-h-0">
+            <section :class="mobilePosTab === 'catalog' ? 'flex' : 'hidden lg:flex'"
+                     class="lg:col-span-6 xl:col-span-7 flex-col gap-2.5 lg:gap-3.5 min-h-0 overflow-hidden">
 
                 <!-- Auto-Focus Barcode + Instant Search -->
-                <div class="rounded-2xl border border-gray-200 bg-white shadow-xs p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
-                    <div>
+                <div class="rounded-2xl border border-gray-200 bg-white shadow-xs p-2.5 sm:p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 shrink-0">
+                    <div class="hidden sm:block">
                         <label class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 mb-1.5">
                             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14" />
@@ -350,7 +411,7 @@
                     </div>
 
                     <div>
-                        <div class="flex items-center justify-between mb-1.5">
+                        <div class="hidden sm:flex items-center justify-between mb-1.5">
                             <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-600">
                                 <svg class="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <circle cx="11" cy="11" r="8" />
@@ -360,15 +421,26 @@
                             </label>
                             <span x-show="searchQuery" class="text-[10px] text-emerald-700 font-bold tabular-nums" x-text="`${searchResults.length} نتيجة`"></span>
                         </div>
-                        <div class="relative">
-                            <input type="text"
-                                   x-model="searchQuery"
-                                   placeholder="ابحث بالاسم، SKU، أو الباركود..."
-                                   class="w-full rounded-xl border border-gray-200 bg-gray-50/70 pl-8 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 focus:outline-none transition-colors">
-                            <button x-show="searchQuery" @click="searchQuery = ''; focusBarcodeInput()" type="button"
-                                    class="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-gray-400 hover:text-slate-700 hover:bg-gray-100 transition-colors cursor-pointer">
-                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M18 6 6 18M6 6l12 12" />
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-1">
+                                <input type="text"
+                                       x-model="searchQuery"
+                                       @keydown.enter.prevent="if (searchQuery && /^\d{5,}$/.test(searchQuery.trim())) { barcodeInput = searchQuery.trim(); searchQuery = ''; handleBarcodeSubmit(); }"
+                                       placeholder="ابحث بالاسم أو الكود أو الباركود..."
+                                       class="w-full rounded-xl border border-gray-200 bg-gray-50/70 pl-8 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:bg-white focus:border-emerald-600 lg:focus:border-slate-900 focus:ring-2 focus:ring-emerald-600/15 lg:focus:ring-slate-900/10 focus:outline-none transition-colors">
+                                <button x-show="searchQuery" @click="searchQuery = ''; focusBarcodeInput()" type="button"
+                                        class="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-gray-400 hover:text-slate-700 hover:bg-gray-100 transition-colors cursor-pointer">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M18 6 6 18M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <button type="button" @click="openCameraScanner()"
+                                    class="sm:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white shadow-xs shrink-0 cursor-pointer"
+                                    title="مسح الباركود بالكاميرا">
+                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+                                    <line x1="7" y1="12" x2="17" y2="12"/>
                                 </svg>
                             </button>
                         </div>
@@ -376,7 +448,7 @@
                 </div>
 
                 <!-- Categories Filter Bar -->
-                <div class="flex items-center gap-2 overflow-x-auto pb-1 shrink-0">
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
                     <button type="button" @click="selectedCategoryId = null"
                             :class="selectedCategoryId === null ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-white text-slate-700 border-gray-200 hover:bg-gray-50'"
                             class="px-3.5 py-2 rounded-xl border text-xs font-bold shrink-0 transition-colors cursor-pointer tabular-nums">
@@ -391,7 +463,7 @@
                 </div>
 
                 <!-- Instant Search Results (max 20) OR Quick-Pick Grid -->
-                <div class="flex-1 rounded-2xl border border-gray-200 bg-white shadow-xs p-4 overflow-y-auto space-y-5 min-h-[280px]">
+                <div class="flex-1 rounded-2xl border border-gray-200 bg-white shadow-xs p-3 sm:p-4 overflow-y-auto space-y-4 sm:space-y-5 min-h-0">
 
                     <!-- Search Results -->
                     <div x-show="searchQuery || selectedCategoryId">
@@ -402,7 +474,10 @@
                         <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
                             <template x-for="prod in searchResults" :key="prod.id">
                                 <button type="button" @click="selectProductFromGrid(prod)"
-                                        class="text-right p-3 rounded-xl border border-gray-200 bg-white hover:border-emerald-600 hover:bg-emerald-50/40 transition-all flex flex-col justify-between gap-2 cursor-pointer">
+                                        class="relative text-right p-3 rounded-xl border border-gray-200 bg-white hover:border-emerald-600 hover:bg-emerald-50/40 active:scale-[0.98] transition-all flex flex-col justify-between gap-2 min-h-[84px] cursor-pointer">
+                                    <span x-show="cartQtyForProduct(prod.id)"
+                                          class="absolute -top-2 -left-2 min-w-[24px] h-6 px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold flex items-center justify-center shadow-xs tabular-nums"
+                                          x-text="`×${cartQtyForProduct(prod.id)}`"></span>
                                     <div class="font-bold text-xs text-slate-900 line-clamp-2 leading-snug" x-text="prod.name"></div>
                                     <div class="flex items-center justify-between text-[11px] pt-2 border-t border-gray-100 tabular-nums">
                                         <span class="font-extrabold text-emerald-700" x-text="`${fmtMoney(prod.sale_price)} ${currencySymbol()}`"></span>
@@ -430,7 +505,10 @@
                         <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
                             <template x-for="qp in quickPickProducts" :key="qp.id">
                                 <button type="button" @click="selectProductFromGrid(qp)"
-                                        class="p-3 rounded-xl bg-amber-50/60 hover:bg-amber-100/80 border border-amber-200/80 text-right transition-all flex flex-col justify-between gap-2 cursor-pointer">
+                                        class="relative p-3 rounded-xl bg-amber-50/60 hover:bg-amber-100/80 active:scale-[0.98] border border-amber-200/80 text-right transition-all flex flex-col justify-between gap-2 min-h-[84px] cursor-pointer">
+                                    <span x-show="cartQtyForProduct(qp.id)"
+                                          class="absolute -top-2 -left-2 min-w-[24px] h-6 px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold flex items-center justify-center shadow-xs tabular-nums"
+                                          x-text="`×${cartQtyForProduct(qp.id)}`"></span>
                                     <div class="font-bold text-xs text-slate-900 leading-snug" x-text="qp.name"></div>
                                     <div class="flex items-center justify-between text-xs font-extrabold text-amber-900 pt-1.5 border-t border-amber-200/60 tabular-nums">
                                         <span x-text="`${fmtMoney(qp.sale_price)} ${currencySymbol()}`"></span>
@@ -452,7 +530,8 @@
             </section>
 
             <!-- Active Cart & Checkout Column -->
-            <section class="lg:col-span-6 xl:col-span-5 rounded-2xl border border-gray-200 bg-white shadow-xs flex flex-col min-h-0 overflow-hidden">
+            <section :class="mobilePosTab === 'cart' ? 'flex' : 'hidden lg:flex'"
+                     class="lg:col-span-6 xl:col-span-5 rounded-2xl border border-gray-200 bg-white shadow-xs flex-col min-h-0 overflow-hidden">
 
                 <!-- Cart Header & Selected Customer -->
                 <div class="px-4 py-3.5 border-b border-gray-100 flex items-center justify-between gap-2 bg-[#F9FAFB] shrink-0">
@@ -544,8 +623,8 @@
                             <div class="mt-2.5 flex items-center justify-between gap-2 text-xs">
                                 <div class="flex items-center gap-1">
                                     <button type="button" @click.stop="adjustLineQty(idx, -1)"
-                                            class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 text-slate-700 font-bold flex items-center justify-center transition-colors cursor-pointer">
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                                            class="w-9 h-9 lg:w-7 lg:h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 active:bg-gray-200 text-slate-700 font-bold flex items-center justify-center transition-colors cursor-pointer">
+                                        <svg class="w-4 h-4 lg:w-3.5 lg:h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
                                             <path d="M5 12h14" />
                                         </svg>
                                     </button>
@@ -553,10 +632,10 @@
                                            @blur="line.quantity = formatInputQty(line.quantity || '1')"
                                            @change="line.quantity = formatInputQty(line.quantity || '1')"
                                            @click.stop
-                                           class="w-20 text-center rounded-lg border border-gray-200 py-1 font-bold text-xs text-slate-900 bg-white tabular-nums focus:border-emerald-600 focus:outline-none">
+                                           class="w-20 text-center rounded-lg border border-gray-200 py-1.5 lg:py-1 font-bold text-xs text-slate-900 bg-white tabular-nums focus:border-emerald-600 focus:outline-none">
                                     <button type="button" @click.stop="adjustLineQty(idx, 1)"
-                                            class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 text-slate-700 font-bold flex items-center justify-center transition-colors cursor-pointer">
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                                            class="w-9 h-9 lg:w-7 lg:h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 active:bg-gray-200 text-slate-700 font-bold flex items-center justify-center transition-colors cursor-pointer">
+                                        <svg class="w-4 h-4 lg:w-3.5 lg:h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
                                             <path d="M12 5v14M5 12h14" />
                                         </svg>
                                     </button>
@@ -614,31 +693,75 @@
 
                     <div class="grid grid-cols-12 gap-2.5">
                         <button type="button" @click="quickCashCheckout()" :disabled="cart.length === 0"
-                                class="col-span-7 inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm shadow-xs transition-colors cursor-pointer">
+                                class="col-span-7 inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-xs transition-colors cursor-pointer">
                             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <rect x="2" y="6" width="20" height="12" rx="2" />
                                 <circle cx="12" cy="12" r="2" />
                                 <path d="M6 12h.01M18 12h.01" />
                             </svg>
-                            <span>دفع نقدي سريع (F2)</span>
+                            <span>دفع نقدي سريع <span class="hidden lg:inline">(F2)</span></span>
                         </button>
                         <button type="button" @click="openPaymentModal()" :disabled="cart.length === 0"
-                                class="col-span-5 inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm shadow-xs transition-colors cursor-pointer">
+                                class="col-span-5 inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-xs transition-colors cursor-pointer">
                             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <rect x="2" y="5" width="20" height="14" rx="2" />
                                 <line x1="2" y1="10" x2="22" y2="10" />
                             </svg>
-                            <span>متعدد / آجل (F8)</span>
+                            <span>متعدد / آجل <span class="hidden lg:inline">(F8)</span></span>
                         </button>
                     </div>
                 </div>
             </section>
         </div>
+
+        <!-- Sticky Native Mobile Bottom Switcher & Instant Checkout Bar (Phones < lg only) -->
+        <div class="lg:hidden shrink-0 border-t border-gray-200 bg-white px-2.5 py-2 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] pwa-safe-bottom">
+            <div class="flex items-center gap-2">
+                <div class="grid grid-cols-2 flex-1 rounded-xl bg-gray-100 p-1 text-xs font-bold">
+                    <button type="button"
+                            @click="mobilePosTab = 'catalog'"
+                            :class="mobilePosTab === 'catalog' ? 'bg-white text-slate-900 shadow-xs' : 'text-gray-500'"
+                            class="flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all cursor-pointer">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="7" rx="1"/>
+                            <rect x="14" y="3" width="7" height="7" rx="1"/>
+                            <rect x="14" y="14" width="7" height="7" rx="1"/>
+                            <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        </svg>
+                        <span>الأصناف</span>
+                    </button>
+
+                    <button type="button"
+                            @click="mobilePosTab = 'cart'"
+                            :class="mobilePosTab === 'cart' ? 'bg-white text-slate-900 shadow-xs' : 'text-gray-500'"
+                            class="flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all cursor-pointer tabular-nums">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="9" cy="21" r="1"/>
+                            <circle cx="20" cy="21" r="1"/>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                        </svg>
+                        <span>السلة</span>
+                        <span x-show="cart.length > 0"
+                              class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white"
+                              x-text="cart.length"></span>
+                    </button>
+                </div>
+
+                <button x-show="cart.length > 0"
+                        type="button"
+                        @click="openPaymentModal()"
+                        class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-extrabold text-xs shadow-xs shrink-0 tabular-nums cursor-pointer">
+                    <span>دفع</span>
+                    <span x-text="fmtMoney(cartComputation.totalAmount)"></span>
+                    <span class="text-[10px] opacity-90" x-text="currencySymbol()"></span>
+                </button>
+            </div>
+        </div>
     </div>
 
-    <!-- MODAL BACKDROP -->
+    <!-- MODAL BACKDROP (Bottom-Sheet on Mobile, Centered Dialog on Desktop) -->
     <div x-show="modal !== null" x-transition.opacity style="display: none;"
-         class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-4"
+         class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
          @click.self="closeModal()">
 
         <!-- Variant Picker Modal -->
@@ -666,7 +789,7 @@
         </div>
 
         <!-- Shift Open / Close Modal -->
-        <div x-show="modal === 'shift'" class="w-full max-w-md rounded-2xl border border-gray-200 bg-white shadow-xl overflow-hidden">
+        <div x-show="modal === 'shift'" class="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl overflow-hidden pwa-safe-bottom">
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
                 <h3 class="font-bold text-sm text-slate-900" x-text="activeShift ? 'إغلاق الوردية (تقرير Z)' : 'فتح وردية كاشير جديدة'"></h3>
                 <button type="button" @click="closeModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-slate-700 hover:bg-gray-100 transition-colors cursor-pointer">
@@ -729,7 +852,7 @@
         </div>
 
         <!-- Yemeni Payment Modal (F8) -->
-        <div x-show="modal === 'payment'" class="w-full max-w-2xl rounded-2xl border border-gray-200 bg-white shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div x-show="modal === 'payment'" class="w-full max-w-2xl rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-2xl max-h-[92dvh] overflow-y-auto pwa-safe-bottom">
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3 sticky top-0 bg-white z-10">
                 <div>
                     <h3 class="font-bold text-base text-slate-900">نافذة الدفع اليمنية</h3>
@@ -950,7 +1073,7 @@
         </div>
 
         <!-- Quick Drawer Movements Modal (Offline) -->
-        <div x-show="modal === 'drawer'" class="w-full max-w-lg rounded-2xl border border-gray-200 bg-white shadow-xl overflow-hidden">
+        <div x-show="modal === 'drawer'" class="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl overflow-hidden max-h-[90dvh] overflow-y-auto pwa-safe-bottom">
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
                 <h3 class="font-bold text-sm text-slate-900">حركات الدرج السريعة (أوفلاين)</h3>
                 <button type="button" @click="closeModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-slate-700 hover:bg-gray-100 transition-colors cursor-pointer">
@@ -1175,6 +1298,179 @@
                         <span>إعادة المحاولة الآن</span>
                     </button>
                 </div>
+            </div>
+        </div>
+
+        <!-- Mobile Camera Barcode Scanner Sheet -->
+        <div x-show="modal === 'camera_scanner'" class="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-2xl overflow-hidden pwa-safe-bottom">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3 bg-slate-900 text-white">
+                <div class="flex items-center gap-2">
+                    <svg class="w-4.5 h-4.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+                        <line x1="7" y1="12" x2="17" y2="12"/>
+                    </svg>
+                    <h3 class="font-bold text-sm">مسح الباركود بكاميرا الجوال</h3>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button x-show="cameraTorchAvailable" type="button" @click="toggleCameraTorch()"
+                            :class="cameraTorchOn ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-200'"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer">
+                        فلاش
+                    </button>
+                    <button type="button" @click="closeModal()" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 space-y-3.5">
+                <div class="relative rounded-2xl overflow-hidden bg-slate-950 aspect-[16/10] flex items-center justify-center">
+                    <video x-ref="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    <div class="pointer-events-none absolute inset-6 rounded-2xl border-2 border-emerald-400/80 flex items-center justify-center">
+                        <div class="w-full h-0.5 bg-emerald-400/90 shadow-[0_0_10px_#34d399]"></div>
+                    </div>
+                </div>
+
+                <div x-show="cameraLastScanText"
+                     class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold text-center"
+                     x-text="cameraLastScanText"></div>
+
+                <div x-show="cameraError"
+                     class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold leading-relaxed"
+                     x-text="cameraError"></div>
+
+                <div class="flex items-center justify-between text-xs bg-gray-50 rounded-xl px-3.5 py-2.5 border border-gray-200">
+                    <span class="font-semibold text-slate-700">مسح متتالي لعدة أصناف بدون إغلاق</span>
+                    <input type="checkbox" x-model="cameraContinuous" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                </div>
+
+                <form @submit.prevent="if (barcodeInput.trim()) { handleCameraDetectedCode(barcodeInput.trim()); barcodeInput = ''; }"
+                      class="flex items-center gap-2">
+                    <input type="text" inputmode="numeric" x-model="barcodeInput" placeholder="أو اكتب رقم الباركود يدوياً هنا..."
+                           class="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none">
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0 cursor-pointer">
+                        إضافة
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Mobile Quick Tools Bottom Sheet (Phones < lg) -->
+        <div x-show="modal === 'mobile_tools'" class="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-2xl overflow-hidden pwa-safe-bottom">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="font-bold text-sm text-slate-900">أدوات الكاشير السريعة</h3>
+                    <p class="text-[11px] text-gray-500 mt-0.5">الكاشير: <span class="font-semibold text-slate-700" x-text="userInfo?.name || '{{ $user->name }}'"></span></p>
+                </div>
+                <button type="button" @click="closeModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-slate-700 hover:bg-gray-100 cursor-pointer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-4 grid grid-cols-2 gap-2.5 text-xs font-bold max-h-[75dvh] overflow-y-auto">
+                <button type="button" @click="openShiftModal()"
+                        class="flex items-center gap-2.5 p-3.5 rounded-2xl border border-gray-200 bg-gray-50/70 active:bg-gray-100 text-slate-800 text-right cursor-pointer">
+                    <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                        <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="truncate" x-text="activeShift ? 'إغلاق الوردية (Z)' : 'فتح الوردية'"></div>
+                        <div class="text-[10px] font-medium text-gray-500 tabular-nums truncate" x-text="activeShift ? `${fmtMoney(activeShift.expected_cash)} ${currencySymbol()}` : 'غير مفتوحة'"></div>
+                    </div>
+                </button>
+
+                <button type="button" @click="openDrawerModal()"
+                        class="flex items-center gap-2.5 p-3.5 rounded-2xl border border-gray-200 bg-gray-50/70 active:bg-gray-100 text-slate-800 text-right cursor-pointer">
+                    <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                        <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="truncate">حركات الدرج</div>
+                        <div class="text-[10px] font-medium text-gray-500 truncate">مصروف • سلفة • قبض</div>
+                    </div>
+                </button>
+
+                <button type="button" @click="openHeldCartsModal()"
+                        class="flex items-center gap-2.5 p-3.5 rounded-2xl border border-gray-200 bg-gray-50/70 active:bg-gray-100 text-slate-800 text-right cursor-pointer">
+                    <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                        <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="truncate">الفواتير المعلقة</div>
+                        <div class="text-[10px] font-medium text-gray-500 tabular-nums"><span x-text="heldCarts.length"></span> معلقة</div>
+                    </div>
+                </button>
+
+                <button type="button" @click="openOutboxModal()"
+                        class="flex items-center gap-2.5 p-3.5 rounded-2xl border border-gray-200 bg-gray-50/70 active:bg-gray-100 text-slate-800 text-right cursor-pointer">
+                    <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                        <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="truncate">طابور المزامنة</div>
+                        <div class="text-[10px] font-medium text-gray-500 tabular-nums"><span x-text="outboxCount"></span> بالانتظار</div>
+                    </div>
+                </button>
+
+                <button x-show="lastReceiptSnapshot" type="button" @click="closeModal(); reprintLastReceipt()"
+                        class="flex items-center gap-2.5 p-3.5 rounded-2xl border border-gray-200 bg-gray-50/70 active:bg-gray-100 text-slate-800 text-right cursor-pointer">
+                    <span class="w-9 h-9 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                        <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="truncate">إعادة طباعة</div>
+                        <div class="text-[10px] font-medium text-gray-500 truncate">آخر إيصال</div>
+                    </div>
+                </button>
+
+                <button x-show="lastSaleSnapshot" type="button" @click="closeModal(); openLastSaleWhatsApp()"
+                        class="flex items-center gap-2.5 p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50 active:bg-emerald-100 text-emerald-900 text-right cursor-pointer">
+                    <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                        <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="truncate">إرسال واتساب</div>
+                        <div class="text-[10px] font-medium text-emerald-700 truncate">آخر فاتورة</div>
+                    </div>
+                </button>
+
+                <button type="button" @click="openBackupModal()"
+                        class="flex items-center gap-2.5 p-3.5 rounded-2xl border border-gray-200 bg-gray-50/70 active:bg-gray-100 text-slate-800 text-right cursor-pointer">
+                    <span class="w-9 h-9 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                        <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="truncate">نسخة طوارئ</div>
+                        <div class="text-[10px] font-medium text-gray-500 truncate">تصدير مشفر</div>
+                    </div>
+                </button>
+
+                <button type="button" @click="openOrTogglePinLock()"
+                        class="flex items-center gap-2.5 p-3.5 rounded-2xl border border-amber-200 bg-amber-50/70 active:bg-amber-100 text-amber-900 text-right cursor-pointer">
+                    <span class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                        <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="truncate">قفل الشاشة</div>
+                        <div class="text-[10px] font-medium text-amber-700 truncate">رمز PIN سريع</div>
+                    </div>
+                </button>
+
+                <a href="{{ route('orders.index') }}"
+                   class="col-span-2 flex items-center justify-between p-3.5 rounded-2xl bg-slate-900 text-white">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                        <div>
+                            <div class="text-xs font-bold">الانتقال إلى لوحة الإدارة والديون</div>
+                            <div class="text-[10px] text-slate-400 font-normal">العملاء • الموردون • المنتجات • السندات</div>
+                        </div>
+                    </div>
+                    <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
             </div>
         </div>
     </div>

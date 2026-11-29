@@ -80,7 +80,66 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (Phones < md only) --}}
+        <div class="md:hidden divide-y divide-gray-100">
+            @forelse ($employees as $emp)
+                @php
+                    $isNeg = \App\Support\MoneyMath::isNegative($emp->current_balance);
+                    $salaryTypeAr = match ($emp->salary_type) {
+                        'monthly' => 'شهري',
+                        'weekly' => 'أسبوعي',
+                        'daily' => 'يومي',
+                        'commission_only' => 'عمولة',
+                        default => $emp->salary_type,
+                    };
+                @endphp
+                <div class="p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm text-slate-900 truncate">{{ $emp->name }}</div>
+                            <div class="text-[11px] text-gray-500 mt-0.5">
+                                {{ $emp->job_title ?? 'عامل' }} • راتب {{ $salaryTypeAr }}:
+                                <strong class="text-slate-700 tabular-nums">{{ format_money($emp->base_salary, $store->decimal_places) }} {{ $sym }}</strong>
+                            </div>
+                        </div>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums shrink-0 {{ $isNeg ? 'bg-rose-50 text-rose-700 border border-rose-200/70' : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' }}">
+                            <span>{{ format_money($emp->current_balance, $store->decimal_places) }}</span>
+                            <span class="text-[10px] font-semibold opacity-80">{{ $sym }}</span>
+                        </span>
+                    </div>
+
+                    <div class="flex items-center justify-between text-[11px] bg-amber-50/60 rounded-xl px-3 py-2 border border-amber-200/60 tabular-nums">
+                        <span class="text-amber-800">سلف هذا الشهر:</span>
+                        <strong class="text-amber-900">{{ format_money($emp->month_advances ?? 0, $store->decimal_places) }} {{ $sym }}</strong>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 pt-0.5">
+                        <button type="button"
+                                @click="txEmp = { id: {{ $emp->id }}, name: '{{ addslashes($emp->name) }}' }"
+                                class="inline-flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-amber-500 active:bg-amber-600 text-slate-950 text-xs font-bold shadow-xs cursor-pointer">
+                            <span>سلفة / حركة</span>
+                        </button>
+
+                        <a href="{{ route('employees.statement', $emp->id) }}"
+                           class="inline-flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl border border-gray-200 bg-white active:bg-gray-50 text-slate-700 text-xs font-semibold">
+                            <span>كشف حساب</span>
+                        </a>
+
+                        <a href="{{ \App\Support\WhatsAppLink::forEmployeeStatement($emp, $store) }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="inline-flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold">
+                            <span>واتساب</span>
+                        </a>
+                    </div>
+                </div>
+            @empty
+                <div class="px-4 py-12 text-center text-xs text-gray-500">لا يوجد عمال مسجلون.</div>
+            @endforelse
+        </div>
+
+        {{-- Desktop Table View (>= md, 100% Untouched) --}}
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-xs text-right">
                 <thead class="bg-[#F9FAFB] border-b border-gray-200 text-[11px] font-semibold text-gray-500">
                     <tr>
@@ -183,11 +242,11 @@
     <!-- Add Employee Modal -->
     <div x-show="addEmp"
          style="display:none;"
-         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <form method="POST"
               action="{{ route('employees.store') }}"
               @click.outside="addEmp = false"
-              class="rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs">
+              class="rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs max-h-[90dvh] overflow-y-auto pwa-safe-bottom">
             @csrf
 
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
@@ -291,11 +350,11 @@
     <!-- Quick Advance / Transaction Modal -->
     <div x-show="txEmp"
          style="display:none;"
-         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <form method="POST"
               :action="`/employees/${txEmp?.id}/transactions`"
               @click.outside="txEmp = null"
-              class="rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs">
+              class="rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs pwa-safe-bottom">
             @csrf
 
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">

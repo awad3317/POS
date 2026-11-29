@@ -80,7 +80,67 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (Phones < md only) --}}
+        <div class="md:hidden divide-y divide-gray-100">
+            @forelse ($customers as $c)
+                @php $hasDebt = \App\Support\MoneyMath::isPositive($c->current_balance); @endphp
+                <div class="p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm text-slate-900 truncate">{{ $c->name }}</div>
+                            <div class="text-xs font-mono text-gray-500 tabular-nums mt-0.5">{{ $c->phone ?: 'بدون رقم هاتف' }}</div>
+                        </div>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums shrink-0 {{ $hasDebt ? 'bg-rose-50 text-rose-700 border border-rose-200/70' : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' }}">
+                            <span>{{ format_money($c->current_balance, $store->decimal_places) }}</span>
+                            <span class="text-[10px] font-semibold opacity-80">{{ $sym }}</span>
+                        </span>
+                    </div>
+
+                    <div class="flex items-center justify-between text-[11px] bg-gray-50 rounded-xl px-3 py-2 border border-gray-100 tabular-nums">
+                        <span class="text-gray-500">السقف الائتماني المسموح:</span>
+                        @if (\App\Support\MoneyMath::isPositive($c->credit_limit))
+                            <strong class="text-slate-800">{{ format_money($c->credit_limit, $store->decimal_places) }} {{ $sym }}</strong>
+                        @else
+                            <span class="text-gray-400">بدون سقف (0)</span>
+                        @endif
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 pt-0.5">
+                        <button type="button"
+                                @click="settleCust = { id: {{ $c->id }}, name: '{{ addslashes($c->name) }}' }"
+                                class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+                            <span>سند قبض</span>
+                        </button>
+
+                        <a href="{{ \App\Support\WhatsAppLink::forCustomerDebt($c, $store) }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-50 active:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                            <span>واتساب</span>
+                        </a>
+
+                        <a href="{{ route('customers.statement', $c->id) }}"
+                           class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-gray-200 bg-white active:bg-gray-50 text-slate-700 text-xs font-semibold">
+                            <span>كشف حساب</span>
+                        </a>
+
+                        <button type="button"
+                                data-cust="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone ?? '', 'credit_limit' => format_input($c->credit_limit)]) }}"
+                                @click="editCust = JSON.parse($el.dataset.cust)"
+                                class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-gray-200 bg-white active:bg-gray-50 text-slate-700 text-xs font-semibold cursor-pointer">
+                            <span>تعديل السقف</span>
+                        </button>
+                    </div>
+                </div>
+            @empty
+                <div class="px-4 py-12 text-center text-xs text-gray-500">لا يوجد عملاء مسجلون.</div>
+            @endforelse
+        </div>
+
+        {{-- Desktop Table View (>= md, 100% Untouched) --}}
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-xs text-right">
                 <thead class="bg-[#F9FAFB] border-b border-gray-200 text-[11px] font-semibold text-gray-500">
                     <tr>
@@ -190,11 +250,11 @@
     <!-- Add Customer Modal -->
     <div x-show="addCust"
          style="display:none;"
-         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <form method="POST"
               action="{{ route('customers.store') }}"
               @click.outside="addCust = false"
-              class="rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs">
+              class="rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs pwa-safe-bottom">
             @csrf
 
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
@@ -275,11 +335,11 @@
     <!-- Quick Credit Settlement Modal -->
     <div x-show="settleCust"
          style="display:none;"
-         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <form method="POST"
               :action="`/customers/${settleCust?.id}/settlements`"
               @click.outside="settleCust = null"
-              class="rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs">
+              class="rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs pwa-safe-bottom">
             @csrf
 
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
@@ -365,11 +425,11 @@
     <!-- Edit Customer / Credit Limit Modal -->
     <div x-show="editCust"
          style="display:none;"
-         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <form method="POST"
               :action="`/customers/${editCust?.id}`"
               @click.outside="editCust = null"
-              class="rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs">
+              class="rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs pwa-safe-bottom">
             @csrf
             @method('PUT')
 

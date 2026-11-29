@@ -101,7 +101,32 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (Phones < md only) --}}
+        <div class="md:hidden divide-y divide-gray-100">
+            @forelse ($recentMovements as $m)
+                <div class="p-4 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <a href="{{ route('products.stock-card', $m->product_id) }}"
+                           class="font-bold text-sm text-slate-900 active:text-emerald-700 leading-snug">
+                            {{ $m->product?->name }}
+                        </a>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums shrink-0 {{ (float)$m->quantity_delta < 0 ? 'bg-rose-50 text-rose-700 border border-rose-200/70' : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' }}">
+                            {{ format_qty($m->quantity_delta) }}
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-gray-500 tabular-nums">
+                        <span class="rounded-full bg-gray-100 px-2 py-0.5 font-medium text-slate-700">{{ $m->type }}</span>
+                        <span>الرصيد بعد: <strong class="text-slate-900">{{ format_qty($m->balance_after) }}</strong></span>
+                        <span>{{ $m->user?->name }}</span>
+                    </div>
+                </div>
+            @empty
+                <div class="px-4 py-12 text-center text-xs text-gray-500">لا توجد حركات مخزنية مسجلة حتى الآن.</div>
+            @endforelse
+        </div>
+
+        {{-- Desktop Table View (>= md, 100% Untouched) --}}
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-xs text-right">
                 <thead class="bg-[#F9FAFB] border-b border-gray-200 text-[11px] font-semibold text-gray-500">
                     <tr>

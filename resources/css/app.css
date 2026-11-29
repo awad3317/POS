@@ -35,3 +35,42 @@
 @theme {
     --font-sans: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
 }
+
+/* Native Mobile PWA & Safe-Area Enhancements (Desktop >= 1024px untouched) */
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    button,
+    a,
+    [role="button"] {
+        touch-action: manipulation;
+    }
+}
+
+@media (max-width: 767px) {
+    /* Prevent iOS/Android standalone PWA auto-zoom when tapping form fields */
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+}
+
+.pwa-safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pwa-safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}

@@ -49,7 +49,44 @@
 
     {{-- Vouchers Ledger Table --}}
     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (Phones < md only) --}}
+        <div class="md:hidden divide-y divide-slate-100">
+            @forelse($vouchers as $v)
+                <div class="p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-mono text-xs font-extrabold text-slate-900">{{ $v['voucher_number'] }}</span>
+                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $v['voucher_kind'] === 'receipt' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }}">
+                                    {{ $v['label'] }}
+                                </span>
+                            </div>
+                            <div class="text-sm font-bold text-slate-900 mt-1">{{ $v['party_name'] }}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">{{ $v['method_label'] }} • {{ $v['date'] }}</div>
+                        </div>
+                        <div class="font-extrabold text-sm tabular-nums shrink-0 {{ $v['voucher_kind'] === 'receipt' ? 'text-emerald-700' : 'text-rose-700' }}">
+                            {{ format_money($v['amount'], $dp) }} {{ $sym }}
+                        </div>
+                    </div>
+
+                    @if($v['notes'])
+                        <div class="text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2">{{ $v['notes'] }}</div>
+                    @endif
+
+                    <a href="{{ $v['url'] }}"
+                       class="flex items-center justify-center gap-1.5 w-full rounded-xl bg-slate-900 active:bg-slate-800 py-2.5 px-3 text-xs font-bold text-white">
+                        <span>📄 فتح وطباعة السند الرسمي</span>
+                    </a>
+                </div>
+            @empty
+                <div class="p-8 text-center text-xs text-slate-400">
+                    لا توجد سندات مسجلة حالياً. يمكنك إصدار سند قبض أو سند صرف رسمي من الأزرار أعلاه.
+                </div>
+            @endforelse
+        </div>
+
+        {{-- Desktop Table View (>= md, 100% Untouched) --}}
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-right text-xs">
                 <thead class="border-b bg-slate-50 text-slate-600">
                     <tr>
@@ -98,9 +135,9 @@
     </div>
 
     {{-- Modal 1: Issue Customer Receipt Voucher --}}
-    <div x-show="modal === 'receipt'" style="display:none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div x-show="modal === 'receipt'" style="display:none;" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-0 sm:p-4">
         <form method="POST" action="{{ route('vouchers.receipt.store') }}" @click.outside="modal = null"
-              class="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
+              class="w-full max-w-md space-y-3 rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90dvh] overflow-y-auto pwa-safe-bottom">
             @csrf
             <h3 class="text-sm font-bold text-emerald-800">إصدار سند قبض رسمي (تسديد عميل)</h3>
             <select name="customer_id" required class="w-full rounded-xl border px-3 py-2">
@@ -134,9 +171,9 @@
 
     {{-- Modal 2: Issue Supplier Payment Voucher --}}
     @can('suppliers.manage')
-    <div x-show="modal === 'supplier'" style="display:none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div x-show="modal === 'supplier'" style="display:none;" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-0 sm:p-4">
         <form method="POST" action="{{ route('vouchers.supplier.store') }}" @click.outside="modal = null"
-              class="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
+              class="w-full max-w-md space-y-3 rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90dvh] overflow-y-auto pwa-safe-bottom">
             @csrf
             <h3 class="text-sm font-bold text-amber-800">إصدار سند صرف رسمي لمورد</h3>
             <select name="supplier_id" required class="w-full rounded-xl border px-3 py-2">
@@ -177,9 +214,9 @@
 
     {{-- Modal 3: Issue Employee Advance / Payout Voucher --}}
     @can('employees.manage')
-    <div x-show="modal === 'employee'" style="display:none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div x-show="modal === 'employee'" style="display:none;" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 p-0 sm:p-4">
         <form method="POST" action="{{ route('vouchers.employee.store') }}" @click.outside="modal = null"
-              class="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
+              class="w-full max-w-md space-y-3 rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90dvh] overflow-y-auto pwa-safe-bottom">
             @csrf
             <h3 class="text-sm font-bold text-slate-900">إصدار سند صرف لعامل / موظف</h3>
             <select name="employee_id" required class="w-full rounded-xl border px-3 py-2">

@@ -16,13 +16,51 @@
       "src": "/icons/tayar-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/tayar-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/icons/tayar-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/tayar-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "شاشة الكاشير",
+      "short_name": "الكاشير",
+      "url": "/pos",
+      "icons": [{ "src": "/icons/tayar-icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "العملاء ودفتر الديون",
+      "short_name": "العملاء",
+      "url": "/customers",
+      "icons": [{ "src": "/icons/tayar-icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "سندات القبض والصرف",
+      "short_name": "السندات",
+      "url": "/vouchers",
+      "icons": [{ "src": "/icons/tayar-icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "المنتجات والمخزون",
+      "short_name": "المنتجات",
+      "url": "/products",
+      "icons": [{ "src": "/icons/tayar-icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

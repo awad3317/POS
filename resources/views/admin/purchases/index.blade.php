@@ -38,7 +38,50 @@
             </a>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (Phones < md only) --}}
+        <div class="md:hidden divide-y divide-gray-100">
+            @forelse ($purchases as $p)
+                <div class="p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-mono text-xs font-extrabold text-slate-900">{{ $p->reference_number }}</div>
+                            <div class="text-xs font-semibold text-slate-700 mt-0.5">{{ $p->supplier?->name ?? 'نقدي مباشر' }}</div>
+                            <div class="text-[11px] text-gray-400 tabular-nums mt-0.5">{{ format_datetime($p->purchased_at) }}</div>
+                        </div>
+                        <div class="text-left shrink-0">
+                            <div class="font-extrabold text-sm text-slate-900 tabular-nums">
+                                {{ format_money($p->total_amount, $store->decimal_places) }}
+                                <span class="text-[10px] text-gray-400">{{ $sym }}</span>
+                            </div>
+                            <span class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {{ $p->type === 'purchase' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
+                                {{ $p->type === 'purchase' ? 'فاتورة شراء' : 'مرتجع شراء' }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                        <div class="rounded-xl bg-emerald-50/60 border border-emerald-100 px-3 py-1.5 flex items-center justify-between">
+                            <span class="text-emerald-800">المدفوع:</span>
+                            <strong class="text-emerald-700">{{ format_money($p->paid_amount, $store->decimal_places) }}</strong>
+                        </div>
+                        <div class="rounded-xl bg-rose-50/60 border border-rose-100 px-3 py-1.5 flex items-center justify-between">
+                            <span class="text-rose-800">الآجل:</span>
+                            <strong class="text-rose-700">{{ format_money($p->credit_amount, $store->decimal_places) }}</strong>
+                        </div>
+                    </div>
+
+                    <a href="{{ route('purchases.invoice', $p->id) }}"
+                       class="flex items-center justify-center gap-1.5 w-full rounded-xl bg-slate-900 active:bg-slate-800 py-2.5 px-3 text-xs font-bold text-white">
+                        <span>📄 فتح المستند الرسمي</span>
+                    </a>
+                </div>
+            @empty
+                <div class="px-4 py-12 text-center text-xs text-gray-500">لا توجد فواتير مشتريات بعد.</div>
+            @endforelse
+        </div>
+
+        {{-- Desktop Table View (>= md, 100% Untouched) --}}
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-xs text-right">
                 <thead class="bg-[#F9FAFB] border-b border-gray-200 text-[11px] font-semibold text-gray-500">
                     <tr>

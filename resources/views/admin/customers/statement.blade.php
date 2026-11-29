@@ -86,7 +86,43 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (Phones < md only, hidden when printing) --}}
+        <div class="md:hidden print:hidden divide-y divide-gray-100">
+            @forelse ($events as $ev)
+                <div class="p-4 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-slate-700 border border-gray-200/70">
+                                {{ $ev['type'] }}
+                            </span>
+                            <div class="text-[11px] text-gray-500 tabular-nums mt-1">{{ format_datetime($ev['date']) }}</div>
+                            @if($ev['reference'])
+                                <div class="text-[11px] font-mono text-gray-400 mt-0.5">{{ $ev['reference'] }}</div>
+                            @endif
+                        </div>
+                        <div class="text-left tabular-nums shrink-0">
+                            <div class="text-sm font-extrabold {{ (float) $ev['signed_amount'] < 0 ? 'text-emerald-700' : 'text-rose-600' }}">
+                                {{ format_money($ev['signed_amount'], $store->decimal_places) }} {{ $sym }}
+                            </div>
+                            <div class="text-[11px] text-gray-500 mt-0.5">
+                                الرصيد: <strong class="text-slate-900">{{ format_money($ev['running_balance'], $store->decimal_places) }} {{ $sym }}</strong>
+                            </div>
+                        </div>
+                    </div>
+                    @if(!empty($ev['document_url']))
+                        <a href="{{ $ev['document_url'] }}"
+                           class="flex items-center justify-center gap-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 active:bg-gray-100 py-2 text-xs font-bold text-slate-800">
+                            <span>📄 {{ $ev['document_label'] ?? 'عرض المستند الرسمي' }}</span>
+                        </a>
+                    @endif
+                </div>
+            @empty
+                <div class="px-4 py-12 text-center text-xs text-gray-500">لا توجد حركات آجل أو تسديد مسجلة.</div>
+            @endforelse
+        </div>
+
+        {{-- Desktop & Print Table View --}}
+        <div class="hidden md:block print:block overflow-x-auto">
             <table class="w-full text-xs text-right">
                 <thead class="bg-[#F9FAFB] border-b border-gray-200 text-[11px] font-semibold text-gray-500">
                     <tr>

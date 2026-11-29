@@ -46,7 +46,28 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
+            {{-- Mobile Order Items Cards (Phones < md only, hidden when printing) --}}
+            <div class="md:hidden print:hidden divide-y divide-gray-100">
+                @foreach($order->items as $it)
+                    <div class="p-4 space-y-1.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="font-bold text-xs text-gray-900">{{ $it->product_name }}</div>
+                            <div class="font-extrabold text-xs text-emerald-700 tabular-nums shrink-0">
+                                {{ format_money($it->net_total, $store->decimal_places) }} {{ $sym }}
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-gray-500 tabular-nums">
+                            <span>{{ format_qty($it->quantity) }} {{ $it->unit_name_snapshot }} × {{ format_money($it->unit_price, $store->decimal_places) }}</span>
+                            @if((float) $it->discount_amount > 0)
+                                <span class="text-rose-600">خصم: {{ format_money($it->discount_amount, $store->decimal_places) }}</span>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- Desktop & Print Table --}}
+            <div class="hidden md:block print:block overflow-x-auto">
                 <table class="w-full text-right text-xs sm:text-[13px]">
                     <thead class="border-b border-gray-100 bg-gray-50/80 text-[11px] font-semibold text-gray-500">
                         <tr>

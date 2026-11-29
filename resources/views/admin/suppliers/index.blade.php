@@ -76,7 +76,62 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (Phones < md only) --}}
+        <div class="md:hidden divide-y divide-gray-100">
+            @forelse ($suppliers as $s)
+                <div class="p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm text-slate-900 truncate">{{ $s->name }}</div>
+                            @if ($s->company_name)
+                                <div class="text-[11px] text-gray-500 truncate">{{ $s->company_name }}</div>
+                            @endif
+                            <div class="text-xs font-mono text-gray-500 tabular-nums mt-0.5">{{ $s->phone ?: 'بدون رقم هاتف' }}</div>
+                        </div>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums shrink-0 {{ (float) $s->current_balance > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200/70' : 'bg-gray-100 text-gray-600 border border-gray-200/70' }}">
+                            <span>{{ format_money($s->current_balance, $store->decimal_places) }}</span>
+                            <span class="text-[10px] font-semibold opacity-80">{{ $sym }}</span>
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                        <div class="bg-gray-50 rounded-xl px-3 py-2 border border-gray-100 flex items-center justify-between">
+                            <span class="text-gray-500">المشتريات:</span>
+                            <strong class="text-slate-800">{{ format_money($s->total_purchases ?? 0, $store->decimal_places) }}</strong>
+                        </div>
+                        <div class="bg-emerald-50/50 rounded-xl px-3 py-2 border border-emerald-100 flex items-center justify-between">
+                            <span class="text-emerald-700">المسدد:</span>
+                            <strong class="text-emerald-800">{{ format_money($s->total_payments ?? 0, $store->decimal_places) }}</strong>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 pt-0.5">
+                        <button type="button"
+                                @click="paySupplier = { id: {{ $s->id }}, name: '{{ addslashes($s->name) }}' }"
+                                class="inline-flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer">
+                            <span>سند صرف</span>
+                        </button>
+
+                        <a href="{{ route('suppliers.statement', $s->id) }}"
+                           class="inline-flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl border border-gray-200 bg-white active:bg-gray-50 text-slate-700 text-xs font-semibold">
+                            <span>كشف حساب</span>
+                        </a>
+
+                        <a href="{{ \App\Support\WhatsAppLink::forSupplierPayment($s, $store) }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="inline-flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-emerald-50 active:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold">
+                            <span>واتساب</span>
+                        </a>
+                    </div>
+                </div>
+            @empty
+                <div class="px-4 py-12 text-center text-xs text-gray-500">لا يوجد موردون مسجلون.</div>
+            @endforelse
+        </div>
+
+        {{-- Desktop Table View (>= md, 100% Untouched) --}}
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-xs text-right">
                 <thead class="bg-[#F9FAFB] border-b border-gray-200 text-[11px] font-semibold text-gray-500">
                     <tr>
@@ -173,11 +228,11 @@
     <!-- Add Supplier Modal -->
     <div x-show="addModal"
          style="display:none;"
-         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <form method="POST"
               action="{{ route('suppliers.store') }}"
               @click.outside="addModal = false"
-              class="rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs">
+              class="rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs pwa-safe-bottom">
             @csrf
 
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
@@ -254,11 +309,11 @@
     <!-- Pay Supplier Modal -->
     <div x-show="paySupplier"
          style="display:none;"
-         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <form method="POST"
               :action="`/suppliers/${paySupplier?.id}/payments`"
               @click.outside="paySupplier = null"
-              class="rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs">
+              class="rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs pwa-safe-bottom">
             @csrf
 
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">

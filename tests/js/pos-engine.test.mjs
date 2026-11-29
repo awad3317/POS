@@ -619,4 +619,41 @@ test('Arabic date-time formatter converts raw ISO-8601 strings into clear 12-hou
     assert.equal(formatDateTimeAr(null, 'لم تتم بعد'), 'لم تتم بعد');
 });
 
+test('Mobile PWA POS tab state, product cart badges, and camera barcode scanner resolve items cleanly', () => {
+    const app = createPosApp({
+        store: { name: 'تيار بلس', currency_symbol: 'ر.ي', decimal_places: 0 },
+    });
+    app.$nextTick = (fn) => fn && fn();
+    app.$refs = {};
+    app.products = [...sampleCatalog.products];
+    app.variants = [...sampleCatalog.variants];
+    app.units = [...sampleCatalog.units];
+    app.unitsByProductId = new Map([[1, sampleCatalog.units]]);
+    app.variantsByProductId = new Map([[3, sampleCatalog.variants]]);
+
+    assert.equal(app.mobilePosTab, 'catalog');
+    assert.equal(app.cartQtyForProduct(1), '');
+
+    // Continuous camera scan adds item without closing camera modal
+    app.modal = 'camera_scanner';
+    app.cameraContinuous = true;
+    app.handleCameraDetectedCode('6281007041126');
+    assert.equal(app.cart.length, 1);
+    assert.equal(app.cartQtyForProduct(1), '1');
+    assert.equal(app.modal, 'camera_scanner');
+    assert.equal(app.cameraLastScanText.includes('عصير راني'), true);
+
+    // Single-scan mode closes modal after scan
+    app.cameraContinuous = false;
+    app.handleCameraDetectedCode('6281007041126');
+    assert.equal(app.cartQtyForProduct(1), '2');
+    assert.equal(app.modal, null);
+
+    // Variant base barcode switches from camera to variant_picker modal
+    app.modal = 'camera_scanner';
+    app.handleCameraDetectedCode('8690001122000');
+    assert.equal(app.modal, 'variant_picker');
+    assert.equal(app.variantPickerData.variants.length, 2);
+});
+
 

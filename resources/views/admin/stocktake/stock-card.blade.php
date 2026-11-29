@@ -75,7 +75,36 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (Phones < md only) --}}
+        <div class="md:hidden divide-y divide-gray-100">
+            @forelse ($movements as $mv)
+                <div class="p-4 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">{{ $mv->type }}</span>
+                            @if ($mv->is_negative_alert)
+                                <span class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">تنبيه سالب</span>
+                            @endif
+                        </div>
+                        <span class="rounded-full px-2.5 py-0.5 text-xs font-extrabold tabular-nums {{ (float)$mv->quantity_delta < 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700' }}">
+                            {{ format_qty($mv->quantity_delta) }}
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-gray-500 tabular-nums">
+                        <span>{{ format_datetime($mv->created_at) }}</span>
+                        <span>قبل: {{ format_qty($mv->balance_before) }} ← بعد: <strong class="text-slate-900">{{ format_qty($mv->balance_after) }}</strong></span>
+                    </div>
+                    @if($mv->note)
+                        <div class="text-xs text-gray-500">{{ $mv->note }}</div>
+                    @endif
+                </div>
+            @empty
+                <div class="px-4 py-12 text-center text-xs text-gray-500">لا توجد حركات مسجلة لهذا الصنف.</div>
+            @endforelse
+        </div>
+
+        {{-- Desktop Table View (>= md, 100% Untouched) --}}
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-xs text-right">
                 <thead class="bg-[#F9FAFB] border-b border-gray-200 text-[11px] font-semibold text-gray-500">
                     <tr>

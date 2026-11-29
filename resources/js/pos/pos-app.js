@@ -249,6 +249,7 @@ export function createPosApp(bootConfig = {}) {
         unitsByProductId: new Map(),
 
         // Sales UI state
+        mobilePosTab: 'catalog',
         selectedCategoryId: null,
         barcodeInput: '',
         searchQuery: '',
@@ -258,6 +259,18 @@ export function createPosApp(bootConfig = {}) {
         orderNotes: '',
         selectedCustomer: null,
         managerOverridePin: '',
+
+        // Mobile Camera Barcode Scanner state
+        cameraActive: false,
+        cameraError: '',
+        cameraContinuous: true,
+        cameraTorchAvailable: false,
+        cameraTorchOn: false,
+        cameraLastScanText: '',
+        _cameraStream: null,
+        _cameraTimer: null,
+        _lastScannedCode: '',
+        _lastScannedAt: 0,
 
         // Modals
         modal: null,
@@ -717,7 +730,192 @@ export function createPosApp(bootConfig = {}) {
             if (this.isLocked || !this.terminalToken || this.modal) {
                 return;
             }
+            if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
+                return;
+            }
             this.$refs.barcodeInput?.focus();
+        },
+
+        cartQtyForProduct(productId) {
+            const pId = Number(productId);
+            if (!pId || this.cart.length === 0) {
+                return '';
+            }
+            let sum = new PosDecimal('0');
+            for (const line of this.cart) {
+                if (Number(line.product_id) === pId) {
+                    try {
+                        sum = sum.add(new PosDecimal(toQty(line.quantity || '0')));
+                    } catch {
+                        // ignore
+                    }
+                }
+            }
+            return sum.gt(0) ? formatInputQty(sum.toFixed(3)) : '';
+        },
+
+        async openCameraScanner() {
+            this.stopCameraScanner();
+            this.cameraError = '';
+            this.cameraLastScanText = '';
+            this.modal = 'camera_scanner';
+
+            if (!globalThis.navigator?.mediaDevices?.getUserMedia) {
+                this.cameraError = 'الكاميرا تتطلب اتصالاً آمناً (HTTPS) ومنح صلاحية الكاميرا للتطبيق.';
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                    },
+                });
+                this._cameraStream = stream;
+                this.cameraActive = true;
+
+                const videoTrack = stream.getVideoTracks?.()[0];
+                const caps = videoTrack?.getCapabilities?.() || {};
+                this.cameraTorchAvailable = Boolean(caps.torch);
+                this.cameraTorchOn = false;
+
+                this.$nextTick(async () => {
+                    const videoEl = this.$refs.cameraVideo;
+                    if (!videoEl) {
+                        return;
+                    }
+                    videoEl.srcObject = stream;
+                    try {
+                        await videoEl.play();
+                    } catch {
+                        // autoplay handled by muted+playsinline
+                    }
+
+                    if (!('BarcodeDetector' in globalThis)) {
+                        this.cameraError = 'متصفح هذا الهاتف لا يدعم القراءة التلقائية للكاميرا — افتح التطبيق عبر متصفح Chrome أو اكتب الكود يدوياً بالأسفل.';
+                        return;
+                    }
+
+                    let detector;
+                    try {
+                        detector = new globalThis.BarcodeDetector({
+                            formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'],
+                        });
+                    } catch {
+                        detector = new globalThis.BarcodeDetector();
+                    }
+
+                    let detecting = false;
+                    this._cameraTimer = setInterval(async () => {
+                        if (detecting || !this.cameraActive || this.modal !== 'camera_scanner') {
+                            return;
+                        }
+                        const vid = this.$refs.cameraVideo;
+                        if (!vid || vid.readyState < 2) {
+                            return;
+                        }
+                        detecting = true;
+                        try {
+                            const codes = await detector.detect(vid);
+                            if (Array.isArray(codes) && codes.length > 0) {
+                                const raw = String(codes[0].rawValue || '').trim();
+                                const nowMs = Date.now();
+                                if (raw && (raw !== this._lastScannedCode || nowMs - this._lastScannedAt > 1500)) {
+                                    this._lastScannedCode = raw;
+                                    this._lastScannedAt = nowMs;
+                                    this.handleCameraDetectedCode(raw);
+                                }
+                            }
+                        } catch {
+                            // ignore frame error
+                        } finally {
+                            detecting = false;
+                        }
+                    }, 160);
+                });
+            } catch {
+                this.cameraActive = false;
+                this.cameraError = 'تعذر الوصول إلى كاميرا الجوال. تأكد من السماح بصلاحية الكاميرا في إعدادات المتصفح.';
+            }
+        },
+
+        handleCameraDetectedCode(code) {
+            const result = resolveBarcodeScan(
+                code,
+                {
+                    products: this.products,
+                    variants: this.variants,
+                    units: this.units,
+                },
+                {
+                    decimalPlaces: this.decimalPlaces(),
+                },
+            );
+
+            if (!result.matched) {
+                globalThis.navigator?.vibrate?.([40, 60, 40]);
+                this.cameraLastScanText = `لم يُعثر على باركود: ${code}`;
+                this.showToast('error', `لم يتم العثور على باركود: ${code}`);
+                return;
+            }
+
+            globalThis.navigator?.vibrate?.(55);
+
+            if (result.matchType === 'product_select_variant') {
+                this.stopCameraScanner();
+                this.variantPickerData = { product: result.product, variants: result.variants };
+                this.modal = 'variant_picker';
+                return;
+            }
+
+            this.addResolvedLineToCart(result);
+            this.cameraLastScanText = `✓ تمت إضافة: ${result.product.name}`;
+
+            if (!this.cameraContinuous) {
+                this.closeModal();
+            } else {
+                this.showToast('success', `أضيف للسلة: ${result.product.name}`);
+            }
+        },
+
+        async toggleCameraTorch() {
+            const track = this._cameraStream?.getVideoTracks?.()[0];
+            if (!track || !this.cameraTorchAvailable) {
+                return;
+            }
+            try {
+                const next = !this.cameraTorchOn;
+                await track.applyConstraints({ advanced: [{ torch: next }] });
+                this.cameraTorchOn = next;
+            } catch {
+                this.showToast('warning', 'تعذر تشغيل فلاش الكاميرا على هذا الجهاز.');
+            }
+        },
+
+        stopCameraScanner() {
+            if (this._cameraTimer) {
+                clearInterval(this._cameraTimer);
+                this._cameraTimer = null;
+            }
+            if (this._cameraStream) {
+                try {
+                    for (const track of this._cameraStream.getTracks()) {
+                        track.stop();
+                    }
+                } catch {
+                    // ignore
+                }
+                this._cameraStream = null;
+            }
+            if (this.$refs?.cameraVideo) {
+                this.$refs.cameraVideo.srcObject = null;
+            }
+            this.cameraActive = false;
+            this.cameraTorchAvailable = false;
+            this.cameraTorchOn = false;
         },
 
         handleBarcodeSubmit() {
@@ -1695,6 +1893,7 @@ export function createPosApp(bootConfig = {}) {
 
             // Auto-clear selected customer and cart immediately after checkout
             this.cart = [];
+            this.mobilePosTab = 'catalog';
             this.selectedCustomer = null;
             this.selectedLineIndex = 0;
             this.orderDiscountAmount = this.formatInputMoney('0');
@@ -2007,6 +2206,7 @@ export function createPosApp(bootConfig = {}) {
         },
 
         closeModal() {
+            this.stopCameraScanner();
             this.modal = null;
             this.pendingOverrideCallback = null;
             this.$nextTick(() => this.focusBarcodeInput());

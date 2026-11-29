@@ -89,7 +89,42 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (Phones < md only, hidden when printing) --}}
+        <div class="md:hidden print:hidden divide-y divide-gray-100">
+            @forelse ($statement['entries'] as $row)
+                @php $rowNeg = \App\Support\MoneyMath::isNegative($row['signed_amount']); @endphp
+                <div class="p-4 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-slate-700 border border-gray-200/70">
+                                {{ $row['type'] }}
+                            </span>
+                            <div class="text-[11px] text-gray-500 tabular-nums mt-1">{{ format_datetime($row['date']) }}</div>
+                            <div class="text-[11px] text-gray-400 mt-0.5">{{ $row['payment_source'] ?? 'قيد محاسبي' }} {{ $row['notes'] ? '• ' . $row['notes'] : '' }}</div>
+                        </div>
+                        <div class="text-left tabular-nums shrink-0">
+                            <div class="text-sm font-extrabold {{ $rowNeg ? 'text-rose-600' : 'text-emerald-700' }}">
+                                {{ format_money($row['signed_amount'], $store->decimal_places) }} {{ $sym }}
+                            </div>
+                            <div class="text-[11px] text-gray-500 mt-0.5">
+                                الرصيد: <strong class="text-slate-900">{{ format_money($row['running_balance'], $store->decimal_places) }} {{ $sym }}</strong>
+                            </div>
+                        </div>
+                    </div>
+                    @if(!empty($row['id']))
+                        <a href="{{ route('vouchers.employee.show', $row['id']) }}"
+                           class="flex items-center justify-center gap-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 active:bg-gray-100 py-2 text-xs font-bold text-slate-800">
+                            <span>📄 عرض السند الرسمي</span>
+                        </a>
+                    @endif
+                </div>
+            @empty
+                <div class="px-4 py-12 text-center text-xs text-gray-500">لا توجد حركات مسجلة لهذا العامل.</div>
+            @endforelse
+        </div>
+
+        {{-- Desktop & Print Table View --}}
+        <div class="hidden md:block print:block overflow-x-auto">
             <table class="w-full text-xs text-right">
                 <thead class="bg-[#F9FAFB] border-b border-gray-200 text-[11px] font-semibold text-gray-500">
                     <tr>
