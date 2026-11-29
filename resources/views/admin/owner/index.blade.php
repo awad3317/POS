@@ -25,7 +25,7 @@
                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                 مراقبة لحظية
             </span>
-            <span>{{ now()->format('Y-m-d • H:i') }}</span>
+            <span>{{ format_datetime(now()) }}</span>
             @if($totalAlerts > 0)
                 <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/15">
                     {{ $totalAlerts }} تنبيه يحتاج مراجعة
@@ -265,7 +265,7 @@
                                 <div class="mt-0.5 truncate text-xs text-gray-500">
                                     {{ $sh->user?->name ?? '—' }}
                                     <span class="mx-1 text-gray-300">•</span>
-                                    <span dir="ltr">{{ $sh->opened_at?->format('H:i') }}</span>
+                                    <span>{{ format_time($sh->opened_at) }}</span>
                                 </div>
                             </div>
                         </div>
@@ -408,7 +408,7 @@
                             {{ $act->event === 'discount_override' ? 'بيع بأقل من التكلفة' : 'حذف صنف من السلة' }}
                         </span>
                         <span class="text-[11px] text-gray-400 tabular-nums" dir="ltr">
-                            {{ $act->created_at?->format('m-d H:i') }}
+                            {{ format_datetime($act->created_at) }}
                         </span>
                     </div>
                     <p class="leading-relaxed text-gray-700">{{ $act->description }}</p>

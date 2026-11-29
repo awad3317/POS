@@ -85,7 +85,7 @@
                                 <span class="text-[11px] font-medium opacity-75">{{ $sym }}</span>
                             </td>
                             <td class="px-4 py-3.5 text-gray-500 font-mono tabular-nums whitespace-nowrap">
-                                {{ $p->purchased_at?->format('Y-m-d H:i') }}
+                                {{ format_datetime($p->purchased_at) }}
                             </td>
                             <td class="px-4 py-3.5 text-left whitespace-nowrap">
                                 <a href="{{ route('purchases.invoice', $p->id) }}"

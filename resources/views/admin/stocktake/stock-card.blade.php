@@ -91,7 +91,7 @@
                     @forelse ($movements as $mv)
                         <tr class="hover:bg-gray-50/80 transition-colors">
                             <td class="px-4 py-3 text-gray-600 font-mono tabular-nums whitespace-nowrap">
-                                {{ $mv->created_at?->format('Y-m-d H:i') }}
+                                {{ format_datetime($mv->created_at) }}
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex flex-wrap items-center gap-1.5">

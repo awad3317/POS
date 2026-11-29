@@ -29,3 +29,24 @@ if (! function_exists('product_type_label')) {
         return DisplayFormat::productTypeLabel($type);
     }
 }
+
+if (! function_exists('format_datetime')) {
+    function format_datetime(mixed $value, string $fallback = '—'): string
+    {
+        return DisplayFormat::formatDateTime($value, $fallback);
+    }
+}
+
+if (! function_exists('format_date')) {
+    function format_date(mixed $value, string $fallback = '—'): string
+    {
+        return DisplayFormat::formatDate($value, $fallback);
+    }
+}
+
+if (! function_exists('format_time')) {
+    function format_time(mixed $value, string $fallback = '—'): string
+    {
+        return DisplayFormat::formatTime($value, $fallback);
+    }
+}

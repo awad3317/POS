@@ -90,6 +90,32 @@ export function formatInputQty(val) {
 }
 
 /**
+ * Formats an ISO-8601 date/time string into a clear Arabic 12-hour display:
+ * e.g. '2026-11-25T11:43:28+03:00' -> '2026/11/25 - 11:43 ص'
+ */
+export function formatDateTimeAr(iso, fallback = '—') {
+    if (iso === null || iso === undefined || String(iso).trim() === '') {
+        return fallback;
+    }
+    try {
+        const d = iso instanceof Date ? iso : new Date(iso);
+        if (Number.isNaN(d.getTime())) {
+            return String(iso);
+        }
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const hours24 = d.getHours();
+        const period = hours24 < 12 ? 'ص' : 'م';
+        const hours12 = String(hours24 % 12 || 12).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return `${y}/${m}/${day} - ${hours12}:${mm} ${period}`;
+    } catch {
+        return String(iso || fallback);
+    }
+}
+
+/**
  * Evaluates whether a credit sale exceeds a customer's allowed credit_limit using exact Decimal.js math.
  * Note: credit_limit > 0 enforces a strict ceiling; credit_limit == 0 means no ceiling is configured.
  */
@@ -547,6 +573,10 @@ export function createPosApp(bootConfig = {}) {
 
         fmtQty(val) {
             return formatInputQty(val);
+        },
+
+        fmtDateTime(val, fallback = '—') {
+            return formatDateTimeAr(val, fallback);
         },
 
         formatInputMoney(val) {

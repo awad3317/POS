@@ -318,7 +318,7 @@
                         </td>
 
                         <td class="px-4 py-3.5 font-mono font-semibold tabular-nums whitespace-nowrap {{ $isExpired ? 'text-rose-600' : 'text-slate-700' }}">
-                            {{ $st->subscription_ends_at ? $st->subscription_ends_at->format('Y-m-d') : 'مفتوح' }}
+                            {{ $st->subscription_ends_at ? format_date($st->subscription_ends_at) : 'مفتوح' }}
                         </td>
 
                         <td class="px-4 py-3.5 whitespace-nowrap">

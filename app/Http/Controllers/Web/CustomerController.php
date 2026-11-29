@@ -131,7 +131,7 @@ class CustomerController extends Controller
             $signed = $o->type === 'sale' ? MoneyMath::money($o->credit_amount) : MoneyMath::negate($o->credit_amount);
             $events[] = [
                 'ts' => $o->sold_at?->getTimestamp() ?? 0,
-                'date' => $o->sold_at?->format('Y-m-d H:i'),
+                'date' => format_datetime($o->sold_at),
                 'type' => $o->type === 'sale' ? 'فاتورة آجل' : 'مرتجع آجل',
                 'reference' => $o->invoice_number,
                 'signed_amount' => $signed,
@@ -142,7 +142,7 @@ class CustomerController extends Controller
         foreach ($settlements as $s) {
             $events[] = [
                 'ts' => $s->paid_at?->getTimestamp() ?? 0,
-                'date' => $s->paid_at?->format('Y-m-d H:i'),
+                'date' => format_datetime($s->paid_at),
                 'type' => "سند قبض ({$s->method})",
                 'reference' => $s->reference_number ?? "PAY-{$s->id}",
                 'signed_amount' => MoneyMath::negate($s->amount),

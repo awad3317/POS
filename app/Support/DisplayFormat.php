@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 final class DisplayFormat
@@ -94,6 +95,70 @@ final class DisplayFormat
             'weighted' => 'موزون',
             default => $type ?? 'عادي',
         };
+    }
+
+    /**
+     * Format date & time in a clean, human-readable Arabic 12-hour format:
+     * e.g. '2026-11-25T11:43:28+03:00' -> '2026/11/25 - 11:43 ص'
+     */
+    public static function formatDateTime(mixed $value, string $fallback = '—'): string
+    {
+        $dt = self::parseDate($value);
+        if (! $dt) {
+            return $fallback;
+        }
+
+        $period = $dt->format('A') === 'AM' ? 'ص' : 'م';
+
+        return $dt->format('Y/m/d') . ' - ' . $dt->format('h:i') . ' ' . $period;
+    }
+
+    /**
+     * Format date only cleanly: e.g. '2026/11/25'.
+     */
+    public static function formatDate(mixed $value, string $fallback = '—'): string
+    {
+        $dt = self::parseDate($value);
+
+        return $dt ? $dt->format('Y/m/d') : $fallback;
+    }
+
+    /**
+     * Format time only in Arabic 12-hour format: e.g. '11:43 ص' or '02:30 م'.
+     */
+    public static function formatTime(mixed $value, string $fallback = '—'): string
+    {
+        $dt = self::parseDate($value);
+        if (! $dt) {
+            return $fallback;
+        }
+
+        $period = $dt->format('A') === 'AM' ? 'ص' : 'م';
+
+        return $dt->format('h:i') . ' ' . $period;
+    }
+
+    protected static function parseDate(mixed $value): ?Carbon
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            $tz = (string) (config('app.timezone') ?: 'Asia/Aden');
+            if ($value instanceof \DateTimeInterface) {
+                return Carbon::instance($value)->timezone($tz);
+            }
+
+            $str = trim((string) $value);
+            if ($str === '' || $str === '—' || $str === '-') {
+                return null;
+            }
+
+            return Carbon::parse($str)->timezone($tz);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     protected static function resolveStoreDecimals(): int

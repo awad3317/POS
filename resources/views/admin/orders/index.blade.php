@@ -56,7 +56,7 @@
                                 <span class="font-semibold text-rose-600">{{ format_money($o->credit_amount, $store->decimal_places) }}</span>
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-gray-500 tabular-nums" dir="ltr">
-                                {{ $o->sold_at?->format('Y-m-d H:i') }}
+                                {{ format_datetime($o->sold_at) }}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-left">
                                 <div class="inline-flex items-center gap-1.5">

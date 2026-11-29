@@ -48,9 +48,11 @@ function fmtDate(iso) {
         const y = d.getFullYear();
         const m = String(d.getMonth() + 1).padStart(2, '0');
         const day = String(d.getDate()).padStart(2, '0');
-        const hh = String(d.getHours()).padStart(2, '0');
+        const hours24 = d.getHours();
+        const period = hours24 < 12 ? 'ص' : 'م';
+        const hours12 = String(hours24 % 12 || 12).padStart(2, '0');
         const mm = String(d.getMinutes()).padStart(2, '0');
-        return `${y}-${m}-${day} ${hh}:${mm}`;
+        return `${y}/${m}/${day} - ${hours12}:${mm} ${period}`;
     } catch {
         return String(iso || '');
     }

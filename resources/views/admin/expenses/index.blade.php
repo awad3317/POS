@@ -146,7 +146,7 @@
                                 </span>
                             </td>
                             <td class="px-4 py-3.5 text-gray-600 font-mono tabular-nums whitespace-nowrap">
-                                {{ $ex->spent_at?->format('Y-m-d H:i') }}
+                                {{ format_datetime($ex->spent_at) }}
                             </td>
                             <td class="px-4 py-3.5 text-gray-500">
                                 {{ $ex->notes ?: '—' }}

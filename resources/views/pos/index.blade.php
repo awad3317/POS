@@ -1140,14 +1140,14 @@
             </div>
             <div class="p-5 space-y-4">
                 <div class="text-xs text-gray-500">
-                    آخر مزامنة ناجحة: <strong class="text-slate-800 font-mono tabular-nums" x-text="lastSyncAt || 'لم تتم بعد'"></strong>
+                    آخر مزامنة ناجحة: <strong class="text-slate-800 tabular-nums" dir="rtl" x-text="fmtDateTime(lastSyncAt, 'لم تتم بعد')"></strong>
                 </div>
                 <div class="divide-y divide-gray-100 max-h-72 overflow-y-auto text-xs border-y border-gray-100">
                     <template x-for="item in pendingOutboxItems" :key="item.client_uuid">
                         <div class="py-3 flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <div class="font-bold text-slate-900 font-mono truncate" x-text="`${item.entity_type} — ${item.client_uuid.slice(0, 8)}...`"></div>
-                                <div class="text-gray-500 font-mono tabular-nums mt-0.5" x-text="item.created_at"></div>
+                                <div class="text-gray-500 tabular-nums mt-0.5" x-text="fmtDateTime(item.created_at)"></div>
                                 <div x-show="item.last_error" class="text-rose-600 font-semibold mt-1" x-text="item.last_error"></div>
                             </div>
                             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 border"

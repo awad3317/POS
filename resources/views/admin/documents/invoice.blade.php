@@ -85,7 +85,7 @@
                     {{ $isReturn ? 'إشعار مرتجع مبيعات رسمي' : ($isCredit ? 'فاتورة مبيعات رسمية (آجل)' : 'فاتورة مبيعات رسمية (نقدية)') }}
                 </div>
                 <div class="text-xs text-slate-600">رقم الفاتورة: <strong class="font-mono text-sm text-slate-900">{{ $order->invoice_number }}</strong></div>
-                <div class="text-xs text-slate-600">تاريخ الإصدار: <strong dir="ltr">{{ $order->sold_at?->format('Y-m-d H:i') }}</strong></div>
+                <div class="text-xs text-slate-600">تاريخ الإصدار: <strong>{{ format_datetime($order->sold_at) }}</strong></div>
             </div>
         </div>
 

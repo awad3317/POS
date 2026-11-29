@@ -42,7 +42,7 @@
                 </div>
                 <div>
                     <div class="text-[11px] text-gray-400">التاريخ</div>
-                    <div class="mt-0.5 font-bold text-gray-900 tabular-nums" dir="ltr">{{ $order->sold_at?->format('Y-m-d H:i') }}</div>
+                    <div class="mt-0.5 font-bold text-gray-900 tabular-nums">{{ format_datetime($order->sold_at) }}</div>
                 </div>
             </div>
 

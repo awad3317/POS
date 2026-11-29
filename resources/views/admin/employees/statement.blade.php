@@ -106,8 +106,8 @@
                     @forelse ($statement['entries'] as $row)
                         @php $rowNeg = \App\Support\MoneyMath::isNegative($row['signed_amount']); @endphp
                         <tr class="hover:bg-gray-50/80 transition-colors">
-                            <td class="px-4 py-3.5 text-gray-600 font-mono tabular-nums whitespace-nowrap">
-                                {{ $row['date'] }}
+                            <td class="px-4 py-3.5 text-gray-600 tabular-nums whitespace-nowrap">
+                                {{ format_datetime($row['date']) }}
                             </td>
                             <td class="px-4 py-3.5">
                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-slate-700 border border-gray-200/70">

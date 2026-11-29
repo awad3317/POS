@@ -18,7 +18,7 @@
             <p class="text-xs font-medium text-gray-500">
                 متجر <span class="font-bold text-gray-800">{{ $store->name }}</span>
                 <span class="mx-1.5 text-gray-300">•</span>
-                <span>{{ now()->format('Y-m-d') }}</span>
+                <span>{{ format_date(now()) }}</span>
             </p>
         </div>
 
@@ -358,7 +358,7 @@
                                 </div>
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-gray-600 tabular-nums">
-                                <span dir="ltr" class="inline-block">{{ $sh->opened_at?->format('Y-m-d H:i') }}</span>
+                                <span class="inline-block">{{ format_datetime($sh->opened_at) }}</span>
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 tabular-nums">
                                 <span class="inline-flex items-baseline gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700">

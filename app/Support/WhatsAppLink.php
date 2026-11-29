@@ -53,7 +53,7 @@ final class WhatsAppLink
         $lines = [
             "🧾 *{$title} — {$store->name}*",
             "رقم الفاتورة: *{$order->invoice_number}*",
-            'التاريخ: ' . ($order->sold_at?->format('Y-m-d H:i') ?? now()->format('Y-m-d H:i')),
+            'التاريخ: ' . DisplayFormat::formatDateTime($order->sold_at ?? now()),
             'العميل: ' . ($order->customer?->name ?? 'عميل نقدي'),
             '----------------',
         ];

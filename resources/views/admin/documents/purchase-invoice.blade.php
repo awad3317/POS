@@ -36,7 +36,7 @@
                     {{ $purchase->type === 'purchase' ? 'فاتورة توريد ومشتريات رسمية' : 'إشعار مرتجع مشتريات' }}
                 </div>
                 <div class="text-xs">المرجع: <strong class="font-mono">{{ $purchase->reference_number }}</strong></div>
-                <div class="text-xs">التاريخ: <strong dir="ltr">{{ $purchase->purchased_at?->format('Y-m-d H:i') }}</strong></div>
+                <div class="text-xs">التاريخ: <strong>{{ format_datetime($purchase->purchased_at) }}</strong></div>
             </div>
         </div>
 

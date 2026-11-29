@@ -31,6 +31,7 @@ import {
 import {
     createPosApp,
     evaluateCustomerCreditLimit,
+    formatDateTimeAr,
     formatInputMoney,
     formatInputQty,
 } from '../../resources/js/pos/pos-app.js';
@@ -601,6 +602,21 @@ test('Customer credit_limit enforcement strictly blocks credit sales exceeding 5
 
     await app.submitPaymentModal();
     assert.equal(finalizeCalled, true, 'submitPaymentModal allows checkout when credit <= credit_limit');
+});
+
+test('Arabic date-time formatter converts raw ISO-8601 strings into clear 12-hour Arabic format', () => {
+    const am = formatDateTimeAr('2026-11-25T11:43:28+03:00');
+    assert.equal(am.includes('T'), false, 'must never show raw ISO T separator');
+    assert.equal(am.includes('+03:00'), false, 'must never show raw timezone offset');
+    assert.match(am, /^\d{4}\/\d{2}\/\d{2} - \d{2}:\d{2} [صم]$/);
+
+    const pm = formatDateTimeAr(new Date(2026, 10, 25, 14, 5, 0));
+    assert.equal(pm, '2026/11/25 - 02:05 م');
+
+    const morning = formatDateTimeAr(new Date(2026, 10, 25, 11, 43, 0));
+    assert.equal(morning, '2026/11/25 - 11:43 ص');
+
+    assert.equal(formatDateTimeAr(null, 'لم تتم بعد'), 'لم تتم بعد');
 });
 
 
