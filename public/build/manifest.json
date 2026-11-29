@@ -8,7 +8,7 @@
     "name": "pos-print"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DCFWQQBx.css",
+    "file": "assets/app-gVJtlpD_.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
@@ -32,7 +32,7 @@
     ]
   },
   "resources/js/pos.js": {
-    "file": "assets/pos-DoSUm1Ma.js",
+    "file": "assets/pos-CCIcpDzN.js",
     "name": "pos",
     "src": "resources/js/pos.js",
     "isEntry": true,

@@ -656,4 +656,39 @@ test('Mobile PWA POS tab state, product cart badges, and camera barcode scanner 
     assert.equal(app.variantPickerData.variants.length, 2);
 });
 
+test('Direct non-stock custom item (صنف فوري) adds to cart with exact totals and cost floor without inventory linkage', async () => {
+    const app = createPosApp({
+        store: { name: 'تيار بلس', currency_symbol: 'ر.ي', decimal_places: 0 },
+    });
+    app.$nextTick = (fn) => fn && fn();
+    app.$refs = {};
+
+    app.searchQuery = 'خلاط كهربائي طلبية';
+    app.openCustomItemModal();
+    assert.equal(app.modal, 'custom_item');
+    assert.equal(app.customItemForm.name, 'خلاط كهربائي طلبية');
+
+    app.customItemForm.sale_price = '15000';
+    app.customItemForm.quantity = '2';
+    app.customItemForm.unit_cost = '12000';
+    app.customItemForm.unit_name = 'كرتون';
+    app.customItemForm.save_to_catalog = false;
+
+    await app.submitCustomItemModal();
+    assert.equal(app.modal, null);
+    assert.equal(app.cart.length, 1);
+    assert.equal(app.cart[0].product_id, null);
+    assert.equal(app.cart[0].is_custom_item, true);
+    assert.equal(app.cart[0].product_name, 'خلاط كهربائي طلبية');
+    assert.equal(app.cart[0].quantity, '2');
+    assert.equal(app.cart[0].unit_price, '15000.0000');
+    assert.equal(app.cart[0].unit_cost, '12000.0000');
+    assert.equal(app.cartComputation.totalAmount, '30000.0000');
+    assert.equal(app.cartComputation.requiresCostOverride, false);
+
+    // Discounting below entered unit_cost (2 * 12000 = 24000) triggers cost-floor protection!
+    app.cart[0].discount_amount = '7000'; // 30000 - 7000 = 23000 < 24000
+    assert.equal(app.cartComputation.requiresCostOverride, true);
+});
+
 

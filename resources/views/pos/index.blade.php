@@ -447,8 +447,15 @@
                     </div>
                 </div>
 
-                <!-- Categories Filter Bar -->
+                <!-- Categories Filter Bar + Instant Custom Item CTA -->
                 <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
+                    <button type="button" @click="openCustomItemModal()"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-950 text-xs font-extrabold shrink-0 shadow-2xs transition-colors cursor-pointer">
+                        <svg class="w-3.5 h-3.5 text-amber-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                            <path d="M12 5v14M5 12h14"/>
+                        </svg>
+                        <span>صنف فوري (بيع مباشر)</span>
+                    </button>
                     <button type="button" @click="selectedCategoryId = null"
                             :class="selectedCategoryId === null ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-white text-slate-700 border-gray-200 hover:bg-gray-50'"
                             class="px-3.5 py-2 rounded-xl border text-xs font-bold shrink-0 transition-colors cursor-pointer tabular-nums">
@@ -486,8 +493,13 @@
                                 </button>
                             </template>
                         </div>
-                        <div x-show="searchResults.length === 0" class="text-center py-8 text-xs text-gray-400">
-                            لا توجد أصناف مطابقة للبحث.
+                        <div x-show="searchResults.length === 0" class="text-center py-8 space-y-3">
+                            <p class="text-xs text-gray-400">لا توجد أصناف مطابقة للبحث في المخزون.</p>
+                            <button type="button" @click="openCustomItemModal(searchQuery)"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-xs transition-colors cursor-pointer">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+                                <span>بيع «<span x-text="searchQuery"></span>» كصنف فوري الآن</span>
+                            </button>
                         </div>
                     </div>
 
@@ -548,6 +560,12 @@
                     </div>
 
                     <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" @click="openCustomItemModal()"
+                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-bold transition-colors cursor-pointer"
+                                title="إضافة بضاعة عابرة غير معرفة في المنتجات">
+                            <svg class="w-3.5 h-3.5 text-amber-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 5v14M5 12h14"/></svg>
+                            <span>صنف فوري</span>
+                        </button>
                         <button type="button" @click="openPaymentModal()"
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-slate-800 text-xs font-bold shadow-xs transition-colors cursor-pointer">
                             <svg class="w-3.5 h-3.5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -601,6 +619,7 @@
                                         <template x-if="(line.available_units || []).length === 0">
                                             <span class="px-2 py-0.5 rounded-md bg-gray-100 text-slate-600 font-medium" x-text="line.unit_name_snapshot"></span>
                                         </template>
+                                        <span x-show="line.is_custom_item" class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/80 text-[10px] font-bold">بيع فوري • بدون جرد</span>
                                     </div>
                                 </div>
 
@@ -764,8 +783,76 @@
          class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
          @click.self="closeModal()">
 
+        <!-- Custom / Non-Stock Direct Sale Item Modal -->
+        <div x-show="modal === 'custom_item'" class="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-2xl overflow-hidden pwa-safe-bottom">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3 bg-amber-50/70">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+                    </span>
+                    <div>
+                        <h3 class="font-bold text-sm text-slate-900">بيع صنف فوري (بضاعة مباشرة)</h3>
+                        <p class="text-[11px] text-amber-900/80">يُصدر فاتورة رسمية نظامية دون التأثير على جرد المخزون</p>
+                    </div>
+                </div>
+                <button type="button" @click="closeModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-slate-700 hover:bg-white transition-colors cursor-pointer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form @submit.prevent="submitCustomItemModal()" class="p-5 space-y-3.5 text-xs">
+                <div class="space-y-1.5">
+                    <label class="block font-bold text-slate-800">اسم البضاعة / البيان في الفاتورة <span class="text-rose-600">*</span></label>
+                    <input type="text" x-model="customItemForm.name" required placeholder="مثال: خلاط كهربائي طلبية خاصة..."
+                           class="w-full rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 text-slate-900 font-semibold focus:bg-white focus:border-emerald-600 focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1.5">
+                        <label class="block font-bold text-emerald-800">سعر البيع للوحدة (<span x-text="currencySymbol()"></span>) <span class="text-rose-600">*</span></label>
+                        <input type="number" step="any" min="0.01" x-model="customItemForm.sale_price" required placeholder="0"
+                               class="w-full rounded-xl border-2 border-emerald-500/60 bg-emerald-50/30 px-3.5 py-2.5 font-extrabold text-slate-900 tabular-nums focus:bg-white focus:border-emerald-600 focus:outline-none">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="block font-bold text-slate-700">الكمية <span class="text-rose-600">*</span></label>
+                        <div class="flex gap-1.5">
+                            <input type="number" step="any" min="0.001" x-model="customItemForm.quantity" required
+                                   class="w-full rounded-xl border border-gray-200 bg-gray-50/70 px-3 py-2.5 font-bold text-center text-slate-900 tabular-nums focus:bg-white focus:border-emerald-600 focus:outline-none">
+                            <input type="text" x-model="customItemForm.unit_name" placeholder="حبة"
+                                   class="w-16 rounded-xl border border-gray-200 bg-gray-50/70 px-2 py-2.5 text-center text-slate-700 focus:bg-white focus:border-emerald-600 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block font-semibold text-slate-700">سعر التكلفة التقريبي للوحدة (اختياري — لضبط صافي الربح)</label>
+                    <input type="number" step="any" min="0" x-model="customItemForm.unit_cost" placeholder="اتركه فارغاً أو أدخل تكلفة الشراء..."
+                           class="w-full rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 font-semibold text-slate-900 tabular-nums focus:bg-white focus:border-emerald-600 focus:outline-none">
+                </div>
+
+                <label class="flex items-start gap-2.5 p-3 rounded-xl border border-gray-200 bg-gray-50/70 cursor-pointer">
+                    <input type="checkbox" x-model="customItemForm.save_to_catalog" class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-600">
+                    <div>
+                        <div class="font-bold text-slate-800">حفظ في قائمة الأصناف السريعة للمرات القادمة</div>
+                        <div class="text-[11px] text-gray-500 mt-0.5">اتركه غير مفعّل إذا كانت بضاعة عابرة لمرة واحدة ولا تريد إدخالها للمخزن.</div>
+                    </div>
+                </label>
+
+                <div class="flex gap-2 pt-1">
+                    <button type="button" @click="closeModal()" class="px-4 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-slate-700 font-bold cursor-pointer">
+                        إلغاء
+                    </button>
+                    <button type="submit" class="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-xs transition-colors cursor-pointer">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 5v14M5 12h14"/></svg>
+                        <span>إضافة إلى الفاتورة</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+
         <!-- Variant Picker Modal -->
-        <div x-show="modal === 'variant_picker'" class="w-full max-w-md rounded-2xl border border-gray-200 bg-white shadow-xl overflow-hidden">
+        <div x-show="modal === 'variant_picker'" class="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-gray-200 bg-white shadow-xl overflow-hidden pwa-safe-bottom">
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
                 <h3 class="font-bold text-sm text-slate-900 truncate" x-text="variantPickerData.product?.name || 'اختر المقاس / اللون'"></h3>
                 <button type="button" @click="closeModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-slate-700 hover:bg-gray-100 transition-colors cursor-pointer">

@@ -24,6 +24,8 @@ use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
+    protected static bool $customItemSchemaVerified = false;
+
     public function __construct(
         protected InventoryService $inventoryService,
         protected ShiftService $shiftService,
@@ -87,37 +89,52 @@ class OrderService
             $requiresCostOverride = false;
 
             foreach ($rawItems as $index => $line) {
-                $product = Product::withoutStoreScope()
-                    ->withTrashed()
-                    ->where('store_id', $store->id)
-                    ->find($line['product_id'] ?? null);
+                $rawProductId = $line['product_id'] ?? null;
+                $isCustomDirectItem = empty($rawProductId);
 
-                if (! $product) {
-                    throw ValidationException::withMessages(["items.{$index}.product_id" => 'Product does not belong to this store.']);
-                }
-
+                $product = null;
                 $variant = null;
-                if (! empty($line['variant_id'])) {
-                    $variant = ProductVariant::withoutStoreScope()
+                $unit = null;
+
+                if ($isCustomDirectItem) {
+                    $customName = trim((string) ($line['product_name'] ?? ''));
+                    if ($customName === '') {
+                        throw ValidationException::withMessages(["items.{$index}.product_name" => 'يرجى إدخال اسم الصنف الفوري / البيان.']);
+                    }
+                    if (! isset($line['unit_price'])) {
+                        throw ValidationException::withMessages(["items.{$index}.unit_price" => 'يرجى إدخال سعر البيع للصنف الفوري.']);
+                    }
+                } else {
+                    $product = Product::withoutStoreScope()
                         ->withTrashed()
                         ->where('store_id', $store->id)
-                        ->where('product_id', $product->id)
-                        ->find($line['variant_id']);
+                        ->find($rawProductId);
 
-                    if (! $variant) {
-                        throw ValidationException::withMessages(["items.{$index}.variant_id" => 'Invalid product variant.']);
+                    if (! $product) {
+                        throw ValidationException::withMessages(["items.{$index}.product_id" => 'Product does not belong to this store.']);
                     }
-                }
 
-                $unit = null;
-                if (! empty($line['unit_id'])) {
-                    $unit = ProductUnit::withoutStoreScope()
-                        ->where('store_id', $store->id)
-                        ->where('product_id', $product->id)
-                        ->find($line['unit_id']);
+                    if (! empty($line['variant_id'])) {
+                        $variant = ProductVariant::withoutStoreScope()
+                            ->withTrashed()
+                            ->where('store_id', $store->id)
+                            ->where('product_id', $product->id)
+                            ->find($line['variant_id']);
 
-                    if (! $unit) {
-                        throw ValidationException::withMessages(["items.{$index}.unit_id" => 'Invalid product unit.']);
+                        if (! $variant) {
+                            throw ValidationException::withMessages(["items.{$index}.variant_id" => 'Invalid product variant.']);
+                        }
+                    }
+
+                    if (! empty($line['unit_id'])) {
+                        $unit = ProductUnit::withoutStoreScope()
+                            ->where('store_id', $store->id)
+                            ->where('product_id', $product->id)
+                            ->find($line['unit_id']);
+
+                        if (! $unit) {
+                            throw ValidationException::withMessages(["items.{$index}.unit_id" => 'Invalid product unit.']);
+                        }
                     }
                 }
 
@@ -134,16 +151,24 @@ class OrderService
                     throw ValidationException::withMessages(["items.{$index}.conversion_factor" => 'Conversion factor must be positive.']);
                 }
 
-                $unitCost = $variant
-                    ? MoneyMath::money($variant->purchase_price)
-                    : ($unit && MoneyMath::isPositive($unit->purchase_price)
-                        ? MoneyMath::money($unit->purchase_price)
-                        : MoneyMath::mul($product->purchase_price, $conversionFactor));
+                if ($isCustomDirectItem) {
+                    $unitCost = MoneyMath::money((string) ($line['unit_cost'] ?? '0'));
+                    if (MoneyMath::isNegative($unitCost)) {
+                        throw ValidationException::withMessages(["items.{$index}.unit_cost" => 'Unit cost cannot be negative.']);
+                    }
+                    $unitPrice = MoneyMath::money((string) $line['unit_price']);
+                } else {
+                    $unitCost = $variant
+                        ? MoneyMath::money($variant->purchase_price)
+                        : ($unit && MoneyMath::isPositive($unit->purchase_price)
+                            ? MoneyMath::money($unit->purchase_price)
+                            : MoneyMath::mul($product->purchase_price, $conversionFactor));
 
-                $defaultUnitPrice = $variant?->sale_price ?? $unit?->sale_price ?? $product->sale_price;
-                $unitPrice = isset($line['unit_price'])
-                    ? MoneyMath::money((string) $line['unit_price'])
-                    : MoneyMath::money($defaultUnitPrice);
+                    $defaultUnitPrice = $variant?->sale_price ?? $unit?->sale_price ?? $product->sale_price;
+                    $unitPrice = isset($line['unit_price'])
+                        ? MoneyMath::money((string) $line['unit_price'])
+                        : MoneyMath::money($defaultUnitPrice);
+                }
 
                 if (MoneyMath::isNegative($unitPrice)) {
                     throw ValidationException::withMessages(["items.{$index}.unit_price" => 'Unit price cannot be negative.']);
@@ -162,7 +187,7 @@ class OrderService
                 $lineAfterDiscount = MoneyMath::sub($lineGross, $lineDiscount);
                 $taxRate = isset($line['tax_rate'])
                     ? MoneyMath::add((string) $line['tax_rate'], '0', 2)
-                    : MoneyMath::add($product->tax_rate, '0', 2);
+                    : MoneyMath::add($product?->tax_rate ?? '0', '0', 2);
 
                 if (MoneyMath::isNegative($taxRate)) {
                     throw ValidationException::withMessages(["items.{$index}.tax_rate" => 'Negative tax rate is forbidden.']);
@@ -186,7 +211,7 @@ class OrderService
                     'variant' => $variant,
                     'unit' => $unit,
                     'product_name' => (string) ($line['product_name'] ?? ($variant ? "{$product->name} ({$variant->attribute_label})" : $product->name)),
-                    'barcode_snapshot' => $line['barcode_snapshot'] ?? $variant?->barcode ?? $unit?->barcode ?? $product->barcode,
+                    'barcode_snapshot' => $line['barcode_snapshot'] ?? $variant?->barcode ?? $unit?->barcode ?? $product?->barcode,
                     'unit_name_snapshot' => $line['unit_name_snapshot'] ?? $unit?->unit_name ?? 'حبة',
                     'conversion_factor' => $conversionFactor,
                     'quantity' => $qty,
@@ -357,10 +382,14 @@ class OrderService
             ]);
 
             foreach ($preparedLines as $pl) {
+                if ($pl['product'] === null) {
+                    $this->ensureCustomItemColumnNullable();
+                }
+
                 OrderItem::withoutStoreScope()->create([
                     'store_id' => $store->id,
                     'order_id' => $order->id,
-                    'product_id' => $pl['product']->id,
+                    'product_id' => $pl['product']?->id,
                     'variant_id' => $pl['variant']?->id,
                     'unit_id' => $pl['unit']?->id,
                     'product_name' => $pl['product_name'],
@@ -376,19 +405,22 @@ class OrderService
                     'net_total' => $pl['net_total'],
                 ]);
 
-                $this->inventoryService->applyMovement(
-                    store: $store,
-                    branch: $branch,
-                    product: $pl['product'],
-                    variant: $pl['variant'],
-                    actor: $actor,
-                    type: 'sale',
-                    quantityDelta: MoneyMath::negate($pl['base_quantity'], 3),
-                    unitCost: $pl['unit_cost'],
-                    referenceType: Order::class,
-                    referenceId: $order->id,
-                    note: "Sale {$order->invoice_number}",
-                );
+                // Non-stock custom items (product_id === null) are isolated from inventory & stock movements
+                if ($pl['product'] !== null) {
+                    $this->inventoryService->applyMovement(
+                        store: $store,
+                        branch: $branch,
+                        product: $pl['product'],
+                        variant: $pl['variant'],
+                        actor: $actor,
+                        type: 'sale',
+                        quantityDelta: MoneyMath::negate($pl['base_quantity'], 3),
+                        unitCost: $pl['unit_cost'],
+                        referenceType: Order::class,
+                        referenceId: $order->id,
+                        note: "Sale {$order->invoice_number}",
+                    );
+                }
             }
 
             foreach ($preparedPayments as $pp) {
@@ -439,6 +471,24 @@ class OrderService
                 'order' => $order->load(['items', 'payments']),
             ];
         });
+    }
+
+    protected function ensureCustomItemColumnNullable(): void
+    {
+        if (self::$customItemSchemaVerified) {
+            return;
+        }
+
+        if (DB::getDriverName() === 'mysql') {
+            $col = DB::selectOne(
+                "SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_items' AND COLUMN_NAME = 'product_id' LIMIT 1"
+            );
+            if ($col && ($col->IS_NULLABLE ?? 'YES') === 'NO') {
+                DB::statement('ALTER TABLE `order_items` MODIFY `product_id` BIGINT UNSIGNED NULL');
+            }
+        }
+
+        self::$customItemSchemaVerified = true;
     }
 
     protected function resolveCostFloorOverride(Store $store, User $actor, ?string $managerPin): int

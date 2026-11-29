@@ -168,6 +168,7 @@ class SyncController extends Controller
         $store = Store::query()->findOrFail($user->store_id);
 
         $results = [
+            'products' => [],
             'customers' => [],
             'shifts' => [],
             'orders' => [],
@@ -178,11 +179,51 @@ class SyncController extends Controller
             'audit_events' => [],
         ];
 
+        $productUuidMap = [];
         $customerUuidMap = [];
         $shiftUuidMap = [];
         $deferredShiftClosures = [];
         $affectedProductIds = [];
         $affectedVariantIds = [];
+
+        // 0. Offline Quick-Saved Products (from POS direct sale modal)
+        foreach ((array) $request->input('products', []) as $prodData) {
+            $uuid = (string) ($prodData['client_uuid'] ?? Str::uuid());
+            try {
+                $sku = 'QP-' . strtoupper(substr(str_replace('-', '', $uuid), -10));
+                $existingProd = Product::withoutStoreScope()
+                    ->where('store_id', $store->id)
+                    ->where('sku', $sku)
+                    ->first();
+
+                if ($existingProd) {
+                    $productUuidMap[$uuid] = $existingProd->id;
+                    $results['products'][$uuid] = ['status' => 'duplicate', 'server_id' => $existingProd->id];
+
+                    continue;
+                }
+
+                $createdProd = Product::withoutStoreScope()->create([
+                    'store_id' => $store->id,
+                    'type' => 'simple',
+                    'name' => trim((string) ($prodData['name'] ?? 'صنف سريع')) ?: 'صنف سريع',
+                    'sku' => $sku,
+                    'barcode' => ! empty($prodData['barcode']) ? (string) $prodData['barcode'] : null,
+                    'purchase_price' => MoneyMath::money((string) ($prodData['purchase_price'] ?? '0')),
+                    'sale_price' => MoneyMath::money((string) ($prodData['sale_price'] ?? '0')),
+                    'quantity' => '0.000',
+                    'min_stock_alert' => '0.000',
+                    'tax_rate' => '0.00',
+                    'is_quick_pick' => true,
+                    'is_active' => true,
+                ]);
+
+                $productUuidMap[$uuid] = $createdProd->id;
+                $results['products'][$uuid] = ['status' => 'synced', 'server_id' => $createdProd->id];
+            } catch (Throwable $e) {
+                $results['products'][$uuid] = ['status' => 'error', 'message' => $e->getMessage()];
+            }
+        }
 
         // 1. Offline Customers
         foreach ((array) $request->input('customers', []) as $cData) {
@@ -258,6 +299,15 @@ class SyncController extends Controller
                 $oData['customer_id'] = $this->resolveCustomerId($store->id, $oData, $customerUuidMap);
                 $oData['is_offline_sync'] = true;
 
+                if (isset($oData['items']) && is_array($oData['items'])) {
+                    foreach ($oData['items'] as &$lineItem) {
+                        if (empty($lineItem['product_id']) && ! empty($lineItem['product_client_uuid']) && isset($productUuidMap[$lineItem['product_client_uuid']])) {
+                            $lineItem['product_id'] = $productUuidMap[$lineItem['product_client_uuid']];
+                        }
+                    }
+                    unset($lineItem);
+                }
+
                 if (($oData['type'] ?? 'sale') === 'return') {
                     $parentOrder = $this->resolveParentOrder($store->id, $oData);
                     if (! $parentOrder) {
@@ -269,7 +319,9 @@ class SyncController extends Controller
                 }
 
                 foreach ($res['order']->items as $it) {
-                    $affectedProductIds[] = $it->product_id;
+                    if ($it->product_id) {
+                        $affectedProductIds[] = $it->product_id;
+                    }
                     if ($it->variant_id) {
                         $affectedVariantIds[] = $it->variant_id;
                     }

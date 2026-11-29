@@ -275,6 +275,14 @@ export function createPosApp(bootConfig = {}) {
         // Modals
         modal: null,
         variantPickerData: { product: null, variants: [] },
+        customItemForm: {
+            name: '',
+            sale_price: '',
+            quantity: '1',
+            unit_cost: '',
+            unit_name: 'حبة',
+            save_to_catalog: false,
+        },
         pendingOverrideCallback: null,
         overridePinInput: '',
         overridePinError: '',
@@ -995,6 +1003,155 @@ export function createPosApp(bootConfig = {}) {
 
         addToCart(product) {
             this.selectProductFromGrid(product);
+        },
+
+        openCustomItemModal(prefillName = '') {
+            const initialName = String(prefillName || this.searchQuery || '').trim();
+            this.customItemForm = {
+                name: initialName,
+                sale_price: '',
+                quantity: '1',
+                unit_cost: '',
+                unit_name: 'حبة',
+                save_to_catalog: false,
+            };
+            this.modal = 'custom_item';
+        },
+
+        async submitCustomItemModal() {
+            const name = String(this.customItemForm.name || '').trim();
+            if (!name) {
+                this.showToast('error', 'يرجى إدخال اسم البضاعة / البيان.');
+                return;
+            }
+
+            let salePriceDec;
+            try {
+                salePriceDec = new PosDecimal(String(this.customItemForm.sale_price || '0').trim());
+                if (!salePriceDec.isFinite() || salePriceDec.lte(0)) {
+                    this.showToast('error', 'يرجى إدخال سعر بيع أكبر من صفر.');
+                    return;
+                }
+            } catch {
+                this.showToast('error', 'سعر البيع غير صالح.');
+                return;
+            }
+
+            let qtyDec;
+            try {
+                qtyDec = new PosDecimal(String(this.customItemForm.quantity || '1').trim());
+                if (!qtyDec.isFinite() || qtyDec.lte(0)) {
+                    this.showToast('error', 'يرجى إدخال كمية صحيحة أكبر من صفر.');
+                    return;
+                }
+            } catch {
+                this.showToast('error', 'الكمية غير صالحة.');
+                return;
+            }
+
+            let costDec = new PosDecimal('0');
+            const rawCost = String(this.customItemForm.unit_cost ?? '').trim();
+            if (rawCost !== '') {
+                try {
+                    costDec = new PosDecimal(rawCost);
+                    if (!costDec.isFinite() || costDec.lt(0)) {
+                        this.showToast('error', 'سعر التكلفة لا يمكن أن يكون سالباً.');
+                        return;
+                    }
+                } catch {
+                    this.showToast('error', 'سعر التكلفة غير صالح.');
+                    return;
+                }
+            }
+
+            const salePrice = salePriceDec.toDecimalPlaces(4, PosDecimal.ROUND_HALF_UP).toFixed(4);
+            const unitCost = costDec.toDecimalPlaces(4, PosDecimal.ROUND_HALF_UP).toFixed(4);
+            const qtyFormatted = this.formatInputQty(qtyDec.toDecimalPlaces(3, PosDecimal.ROUND_HALF_UP).toFixed(3));
+            const unitName = String(this.customItemForm.unit_name || 'حبة').trim() || 'حبة';
+
+            let linkedProductId = null;
+            let linkedProductUuid = null;
+            let isCustomNonStock = true;
+
+            if (this.customItemForm.save_to_catalog) {
+                isCustomNonStock = false;
+                const existingOffline = await posDb.products.where('id').below(0).toArray();
+                const minId = existingOffline.reduce((acc, p) => Math.min(acc, Number(p.id)), 0);
+                const tempId = minId - 1;
+                const clientUuid = generateUuidV7();
+                const nowIso = new Date().toISOString();
+
+                const prodObj = {
+                    id: tempId,
+                    client_uuid: clientUuid,
+                    type: 'simple',
+                    name,
+                    sku: `QP-${clientUuid.slice(-8).toUpperCase()}`,
+                    barcode: null,
+                    scale_plu_code: null,
+                    purchase_price: unitCost,
+                    sale_price: salePrice,
+                    min_allowed_sale_price: unitCost,
+                    quantity: '0.000',
+                    tax_rate: '0.00',
+                    is_quick_pick: true,
+                    is_active: true,
+                };
+
+                await posDb.products.put(prodObj);
+                await posDb.outbox.put({
+                    client_uuid: clientUuid,
+                    entity_type: 'products',
+                    status: 'pending',
+                    retry_count: 0,
+                    created_at: nowIso,
+                    last_error: null,
+                    payload: {
+                        client_uuid: clientUuid,
+                        name,
+                        purchase_price: unitCost,
+                        sale_price: salePrice,
+                    },
+                });
+
+                await this.refreshLocalStateFromDb();
+                await this.syncEngine?.refreshOutboxState();
+                linkedProductId = null;
+                linkedProductUuid = clientUuid;
+            }
+
+            this.cart.push({
+                lineKey: generateUuidV7(),
+                product_id: linkedProductId,
+                product_client_uuid: linkedProductUuid,
+                is_custom_item: isCustomNonStock,
+                variant_id: null,
+                unit_id: null,
+                product_name: name,
+                barcode_snapshot: null,
+                unit_name_snapshot: unitName,
+                conversion_factor: '1.000',
+                quantity: qtyFormatted,
+                unit_price: salePrice,
+                unit_cost: unitCost,
+                discount_amount: this.formatInputMoney('0'),
+                tax_rate: '0.00',
+                product_min_cost: unitCost,
+                variant_min_cost: null,
+                unit_min_cost: null,
+                available_units: [],
+                is_weighted: false,
+            });
+
+            this.selectedLineIndex = this.cart.length - 1;
+            this.searchQuery = '';
+            this.closeModal();
+            this.showToast(
+                'success',
+                this.customItemForm.save_to_catalog
+                    ? `تمت إضافة (${name}) للسلة وحفظه في الأصناف السريعة.`
+                    : `تمت إضافة الصنف الفوري (${name}) للفاتورة بدون التأثير على الجرد.`,
+            );
         },
 
         addScannedItem(rawBarcode) {
@@ -1789,8 +1946,11 @@ export function createPosApp(bootConfig = {}) {
 
             const orderItemsPayload = this.cart.map((line, idx) => {
                 const lineCalc = comp.lines[idx];
+                const numProdId = line.product_id ? Number(line.product_id) : 0;
                 return {
-                    product_id: Number(line.product_id),
+                    product_id: numProdId > 0 ? numProdId : null,
+                    ...(line.product_client_uuid ? { product_client_uuid: line.product_client_uuid } : {}),
+                    ...(line.is_custom_item || numProdId <= 0 ? { unit_cost: toMoney(line.unit_cost || '0') } : {}),
                     variant_id: line.variant_id ? Number(line.variant_id) : null,
                     unit_id: line.unit_id ? Number(line.unit_id) : null,
                     product_name: line.product_name,

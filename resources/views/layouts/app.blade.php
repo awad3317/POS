@@ -212,14 +212,14 @@
                     @endif
                 </a>
 
-                {{-- <a href="{{ route('barcodes.index') }}" title="طباعة ملصقات الباركود"
+                <a href="{{ route('barcodes.index') }}" title="طباعة ملصقات الباركود"
                    :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
                    class="{{ $navBase }} {{ request()->routeIs('barcodes.*') ? $navActive : $navIdle }}">
                     <svg class="h-5 w-5 shrink-0 {{ request()->routeIs('barcodes.*') ? 'text-emerald-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                     </svg>
                     <span x-show="!sidebarCollapsed" class="truncate">طباعة ملصقات الباركود</span>
-                </a> --}}
+                </a>
 
                 <a href="{{ route('stocktake.index') }}" title="الجرد وكرت الصنف"
                    :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
@@ -524,7 +524,7 @@
 
     {{-- Mobile PWA Bottom Navigation Bar (Phones & Tablets < lg only; Desktop untouched) --}}
     @php
-        $moreMenuActive = request()->routeIs('vouchers.*', 'purchases.*', 'suppliers.*', 'employees.*', 'stocktake.*', 'settings.*');
+        $moreMenuActive = request()->routeIs('vouchers.*', 'barcodes.*', 'purchases.*', 'suppliers.*', 'employees.*', 'stocktake.*', 'settings.*');
     @endphp
     <nav aria-label="التنقل السريع للجوال"
          class="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,23,42,0.06)] lg:hidden print:hidden pwa-safe-bottom">

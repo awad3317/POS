@@ -67,6 +67,7 @@ class ReportController extends Controller
             ->get();
 
         $soldProductIdsLast30 = OrderItem::forStore($store->id)
+            ->whereNotNull('product_id')
             ->where('created_at', '>=', now()->subDays(30))
             ->pluck('product_id')
             ->unique();

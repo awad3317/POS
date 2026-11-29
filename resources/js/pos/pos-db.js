@@ -86,6 +86,9 @@ export async function deductLocalInventory(items) {
 
     await posDb.transaction('rw', posDb.products, posDb.variants, async () => {
         for (const item of items) {
+            if (!item.product_id || Number(item.product_id) <= 0) {
+                continue;
+            }
             const baseDelta = new PosDecimal(toQty(item.base_quantity ?? item.quantity ?? '0'));
             const product = await posDb.products.get(Number(item.product_id));
             if (product) {

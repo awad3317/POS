@@ -84,7 +84,7 @@ class ReturnService
             $alreadyReturnedByItemKey = [];
             foreach ($previousReturns as $retOrder) {
                 foreach ($retOrder->items as $retItem) {
-                    $key = $this->itemMatchKey($retItem->product_id, $retItem->variant_id, $retItem->unit_id);
+                    $key = $this->itemMatchKey($retItem->product_id, $retItem->variant_id, $retItem->unit_id, $retItem->product_name);
                     $alreadyReturnedByItemKey[$key] = MoneyMath::add($alreadyReturnedByItemKey[$key] ?? '0.000', $retItem->quantity, 3);
                 }
             }
@@ -116,7 +116,7 @@ class ReturnService
                     throw ValidationException::withMessages(["items.{$idx}.quantity" => 'Return quantity must be positive.']);
                 }
 
-                $key = $this->itemMatchKey($parentItem->product_id, $parentItem->variant_id, $parentItem->unit_id);
+                $key = $this->itemMatchKey($parentItem->product_id, $parentItem->variant_id, $parentItem->unit_id, $parentItem->product_name);
                 $alreadyReturned = $alreadyReturnedByItemKey[$key] ?? '0.000';
                 $remainingQty = MoneyMath::sub($parentItem->quantity, $alreadyReturned, 3);
 
@@ -260,37 +260,39 @@ class ReturnService
                     'return_condition' => $rl['return_condition'],
                 ]);
 
-                $product = Product::withoutStoreScope()->withTrashed()->findOrFail($pi->product_id);
-                $variant = $pi->variant_id ? ProductVariant::withoutStoreScope()->withTrashed()->find($pi->variant_id) : null;
+                if ($pi->product_id !== null) {
+                    $product = Product::withoutStoreScope()->withTrashed()->findOrFail($pi->product_id);
+                    $variant = $pi->variant_id ? ProductVariant::withoutStoreScope()->withTrashed()->find($pi->variant_id) : null;
 
-                if ($rl['return_condition'] === 'restock') {
-                    $this->inventoryService->applyMovement(
-                        store: $store,
-                        branch: $branch,
-                        product: $product,
-                        variant: $variant,
-                        actor: $actor,
-                        type: 'return_restock',
-                        quantityDelta: $rl['base_quantity'],
-                        unitCost: $pi->unit_cost,
-                        referenceType: Order::class,
-                        referenceId: $returnOrder->id,
-                        note: "Return restock {$returnOrder->invoice_number}",
-                    );
-                } else {
-                    $this->inventoryService->applyMovement(
-                        store: $store,
-                        branch: $branch,
-                        product: $product,
-                        variant: $variant,
-                        actor: $actor,
-                        type: 'return_damaged',
-                        quantityDelta: '0.000',
-                        unitCost: $pi->unit_cost,
-                        referenceType: Order::class,
-                        referenceId: $returnOrder->id,
-                        note: "Damaged return ({$rl['base_quantity']} units not restocked) {$returnOrder->invoice_number}",
-                    );
+                    if ($rl['return_condition'] === 'restock') {
+                        $this->inventoryService->applyMovement(
+                            store: $store,
+                            branch: $branch,
+                            product: $product,
+                            variant: $variant,
+                            actor: $actor,
+                            type: 'return_restock',
+                            quantityDelta: $rl['base_quantity'],
+                            unitCost: $pi->unit_cost,
+                            referenceType: Order::class,
+                            referenceId: $returnOrder->id,
+                            note: "Return restock {$returnOrder->invoice_number}",
+                        );
+                    } else {
+                        $this->inventoryService->applyMovement(
+                            store: $store,
+                            branch: $branch,
+                            product: $product,
+                            variant: $variant,
+                            actor: $actor,
+                            type: 'return_damaged',
+                            quantityDelta: '0.000',
+                            unitCost: $pi->unit_cost,
+                            referenceType: Order::class,
+                            referenceId: $returnOrder->id,
+                            note: "Damaged return ({$rl['base_quantity']} units not restocked) {$returnOrder->invoice_number}",
+                        );
+                    }
                 }
             }
 
@@ -321,7 +323,7 @@ class ReturnService
             // Update parent order status (partially_refunded vs refunded)
             $allFullyReturned = true;
             foreach ($lockedParent->items as $origItem) {
-                $k = $this->itemMatchKey($origItem->product_id, $origItem->variant_id, $origItem->unit_id);
+                $k = $this->itemMatchKey($origItem->product_id, $origItem->variant_id, $origItem->unit_id, $origItem->product_name);
                 $returnedSoFar = $alreadyReturnedByItemKey[$k] ?? '0.000';
                 if (MoneyMath::isLessThan($returnedSoFar, $origItem->quantity)) {
                     $allFullyReturned = false;
@@ -339,8 +341,12 @@ class ReturnService
         });
     }
 
-    protected function itemMatchKey(int $productId, ?int $variantId, ?int $unitId): string
+    protected function itemMatchKey(?int $productId, ?int $variantId, ?int $unitId, ?string $productName = null): string
     {
+        if ($productId === null) {
+            return 'custom:' . trim((string) $productName);
+        }
+
         return "{$productId}:" . ($variantId ?? 0) . ':' . ($unitId ?? 0);
     }
 }

@@ -3,6 +3,7 @@ import { PosDecimal, toMoney, toQty } from './pos-cart-math.js';
 import { encryptEmergencyBackup } from './pos-crypto.js';
 
 export const SYNC_ENTITY_ORDER = [
+    'products',
     'customers',
     'shifts',
     'orders',
@@ -120,8 +121,10 @@ export class PosSyncEngine {
                 const factor = new PosDecimal(toQty(item.conversion_factor ?? '1.000'));
                 const base = qty.mul(factor).toDecimalPlaces(3, PosDecimal.ROUND_HALF_UP);
 
-                const pId = Number(item.product_id);
-                prodDeductions.set(pId, (prodDeductions.get(pId) || new PosDecimal('0')).add(base));
+                const pId = Number(item.product_id || 0);
+                if (pId > 0) {
+                    prodDeductions.set(pId, (prodDeductions.get(pId) || new PosDecimal('0')).add(base));
+                }
 
                 if (item.variant_id) {
                     const vId = Number(item.variant_id);
@@ -218,9 +221,13 @@ export class PosSyncEngine {
                         await posDb.categories.bulkPut(data.categories);
                     }
 
+                    const remainingOfflineProds = await posDb.products.where('id').below(0).toArray();
                     await posDb.products.clear();
                     if (adjustedProducts.length > 0) {
                         await posDb.products.bulkPut(adjustedProducts);
+                    }
+                    if (remainingOfflineProds.length > 0) {
+                        await posDb.products.bulkPut(remainingOfflineProds);
                     }
 
                     await posDb.variants.clear();
@@ -387,6 +394,7 @@ export class PosSyncEngine {
         await posDb.transaction(
             'rw',
             posDb.outbox,
+            posDb.products,
             posDb.customers,
             posDb.meta,
             async () => {
@@ -401,6 +409,23 @@ export class PosSyncEngine {
                         if (res.status === 'synced' || res.status === 'duplicate') {
                             syncedCount += 1;
                             await posDb.outbox.delete(entry.client_uuid);
+
+                            if (entityType === 'products' && res.server_id) {
+                                const offlineProds = await posDb.products.where('id').below(0).toArray();
+                                const matchedProd = offlineProds.find((p) => p.client_uuid === entry.client_uuid);
+                                const baseProd = matchedProd || entry.payload;
+                                if (matchedProd) {
+                                    await posDb.products.delete(matchedProd.id);
+                                }
+                                await posDb.products.put({
+                                    ...baseProd,
+                                    id: Number(res.server_id),
+                                    client_uuid: entry.client_uuid,
+                                    is_quick_pick: true,
+                                    is_active: true,
+                                    quantity: baseProd.quantity ?? '0.000',
+                                });
+                            }
 
                             if (entityType === 'customers' && res.server_id) {
                                 const offlineMatches = await posDb.customers
