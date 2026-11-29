@@ -475,6 +475,7 @@ class SupplierAccountService
                 : MoneyMath::negate($p->credit_amount);
 
             $rawEvents[] = [
+                'id' => $p->id,
                 'timestamp' => $p->purchased_at?->getTimestamp() ?? 0,
                 'sort_key' => '1-' . str_pad((string) $p->id, 10, '0', STR_PAD_LEFT),
                 'date' => $p->purchased_at?->toIso8601String(),
@@ -487,6 +488,7 @@ class SupplierAccountService
 
         foreach ($payments as $pay) {
             $rawEvents[] = [
+                'id' => $pay->id,
                 'timestamp' => $pay->paid_at?->getTimestamp() ?? 0,
                 'sort_key' => '2-' . str_pad((string) $pay->id, 10, '0', STR_PAD_LEFT),
                 'date' => $pay->paid_at?->toIso8601String(),
@@ -520,6 +522,7 @@ class SupplierAccountService
 
             $runningBalance = MoneyMath::add($runningBalance, $ev['signed_amount']);
             $entries[] = [
+                'id' => $ev['id'],
                 'date' => $ev['date'],
                 'type' => $ev['type'],
                 'reference' => $ev['reference'],

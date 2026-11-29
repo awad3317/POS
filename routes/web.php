@@ -16,6 +16,7 @@ use App\Http\Controllers\Web\SettingsController;
 use App\Http\Controllers\Web\ShiftController;
 use App\Http\Controllers\Web\StocktakeController;
 use App\Http\Controllers\Web\SupplierController;
+use App\Http\Controllers\Web\VoucherController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -79,6 +80,7 @@ Route::middleware(['auth', 'store.context'])->group(function (): void {
             Route::get('/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
             Route::get('/purchases/create', [PurchaseController::class, 'create'])->name('purchases.create');
             Route::post('/purchases', [PurchaseController::class, 'store'])->name('purchases.store');
+            Route::get('/purchases/{purchase}/invoice', [VoucherController::class, 'showPurchaseInvoice'])->name('purchases.invoice');
             Route::post('/purchases/{purchase}/return', [PurchaseController::class, 'recordReturn'])->name('purchases.return');
         });
 
@@ -102,7 +104,17 @@ Route::middleware(['auth', 'store.context'])->group(function (): void {
         // Immutable Orders & Returns (ZERO edit/delete routes!)
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
         Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        Route::get('/orders/{order}/invoice', [OrderController::class, 'officialInvoice'])->name('orders.invoice');
         Route::post('/orders/{order}/return', [OrderController::class, 'recordReturn'])->middleware('permission:pos.return')->name('orders.return');
+
+        // Official Receipt & Payment Vouchers (Paper Replacement)
+        Route::get('/vouchers', [VoucherController::class, 'index'])->name('vouchers.index');
+        Route::post('/vouchers/receipts', [VoucherController::class, 'storeReceipt'])->name('vouchers.receipt.store');
+        Route::get('/vouchers/receipts/{payment}', [VoucherController::class, 'showReceipt'])->name('vouchers.receipt.show');
+        Route::post('/vouchers/supplier-payments', [VoucherController::class, 'storeSupplierVoucher'])->name('vouchers.supplier.store');
+        Route::get('/vouchers/supplier-payments/{supplierPayment}', [VoucherController::class, 'showSupplierPayment'])->name('vouchers.supplier.show');
+        Route::post('/vouchers/employee-payouts', [VoucherController::class, 'storeEmployeeVoucher'])->name('vouchers.employee.store');
+        Route::get('/vouchers/employee-payouts/{employeeTransaction}', [VoucherController::class, 'showEmployeeVoucher'])->name('vouchers.employee.show');
 
         // Shifts & Z-Report
         Route::get('/shifts', [ShiftController::class, 'index'])->name('shifts.index');

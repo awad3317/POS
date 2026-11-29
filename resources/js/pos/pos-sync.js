@@ -1,5 +1,5 @@
 import { posDb, getMeta, setMeta } from './pos-db.js';
-import { PosDecimal, toQty } from './pos-cart-math.js';
+import { PosDecimal, toMoney, toQty } from './pos-cart-math.js';
 import { encryptEmergencyBackup } from './pos-crypto.js';
 
 export const SYNC_ENTITY_ORDER = [
@@ -104,13 +104,14 @@ export class PosSyncEngine {
     }
 
     async _pendingOutboxDeductions() {
-        const pendingOrders = await posDb.outbox
-            .where('entity_type')
-            .equals('orders')
-            .toArray();
+        const [pendingOrders, pendingPayments] = await Promise.all([
+            posDb.outbox.where('entity_type').equals('orders').toArray(),
+            posDb.outbox.where('entity_type').equals('payments').toArray(),
+        ]);
 
         const prodDeductions = new Map();
         const varDeductions = new Map();
+        const custBalanceDeltas = new Map();
 
         for (const entry of pendingOrders) {
             const items = entry.payload?.items || [];
@@ -127,9 +128,27 @@ export class PosSyncEngine {
                     varDeductions.set(vId, (varDeductions.get(vId) || new PosDecimal('0')).add(base));
                 }
             }
+
+            if (entry.payload?.customer_id && entry.payload?.credit_amount) {
+                const cId = Number(entry.payload.customer_id);
+                const cred = new PosDecimal(toMoney(entry.payload.credit_amount ?? '0'));
+                if (cId > 0 && cred.gt(0)) {
+                    custBalanceDeltas.set(cId, (custBalanceDeltas.get(cId) || new PosDecimal('0')).add(cred));
+                }
+            }
         }
 
-        return { prodDeductions, varDeductions };
+        for (const entry of pendingPayments) {
+            if (entry.payload?.customer_id && entry.payload?.amount) {
+                const cId = Number(entry.payload.customer_id);
+                const paid = new PosDecimal(toMoney(entry.payload.amount ?? '0'));
+                if (cId > 0 && paid.gt(0)) {
+                    custBalanceDeltas.set(cId, (custBalanceDeltas.get(cId) || new PosDecimal('0')).sub(paid));
+                }
+            }
+        }
+
+        return { prodDeductions, varDeductions, custBalanceDeltas };
     }
 
     async bootstrapOrPull(forceBootstrap = false) {
@@ -159,7 +178,7 @@ export class PosSyncEngine {
         }
 
         const data = await response.json();
-        const { prodDeductions, varDeductions } = await this._pendingOutboxDeductions();
+        const { prodDeductions, varDeductions, custBalanceDeltas } = await this._pendingOutboxDeductions();
 
         const adjustedProducts = (data.products || []).map((p) => {
             const pending = prodDeductions.get(Number(p.id));
@@ -236,7 +255,18 @@ export class PosSyncEngine {
                 }
 
                 // Reconcile customers preserving unsynced offline-created customers (id < 0)
-                const serverCustomers = data.customers || [];
+                // and pending outbox credit sales / settlements
+                const serverCustomers = (data.customers || []).map((c) => {
+                    const delta = custBalanceDeltas.get(Number(c.id));
+                    if (!delta || delta.isZero()) {
+                        return c;
+                    }
+                    const bal = new PosDecimal(toMoney(c.current_balance ?? '0'))
+                        .add(delta)
+                        .toDecimalPlaces(4, PosDecimal.ROUND_HALF_UP)
+                        .toFixed(4);
+                    return { ...c, current_balance: bal };
+                });
                 const serverUuids = new Set(serverCustomers.map((c) => c.client_uuid).filter(Boolean));
                 const existingOffline = await posDb.customers.where('id').below(0).toArray();
 

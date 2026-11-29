@@ -774,6 +774,23 @@
                                 </button>
                             </template>
                         </div>
+
+                        <div x-show="selectedCustomer"
+                             class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-gray-200/80 text-[11px] tabular-nums">
+                            <div class="rounded-lg bg-white border border-gray-200 px-2.5 py-1.5 flex items-center justify-between">
+                                <span class="text-gray-500">الدين الحالي:</span>
+                                <strong class="text-rose-700" x-text="`${fmtMoney(selectedCustomer?.current_balance || 0)} ${currencySymbol()}`"></strong>
+                            </div>
+                            <div class="rounded-lg bg-white border border-gray-200 px-2.5 py-1.5 flex items-center justify-between">
+                                <span class="text-gray-500">سقف الدين:</span>
+                                <strong class="text-slate-900" x-text="creditLimitCheck.hasLimit ? `${fmtMoney(creditLimitCheck.creditLimit)} ${currencySymbol()}` : 'بدون سقف'"></strong>
+                            </div>
+                            <div class="rounded-lg bg-white border border-gray-200 px-2.5 py-1.5 flex items-center justify-between">
+                                <span class="text-gray-500">المتاح للآجل:</span>
+                                <strong :class="creditLimitCheck.exceeded ? 'text-rose-700' : 'text-emerald-700'"
+                                        x-text="creditLimitCheck.hasLimit ? `${fmtMoney(creditLimitCheck.availableCredit)} ${currencySymbol()}` : 'مفتوح'"></strong>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Inline Offline Customer Form -->
@@ -866,11 +883,23 @@
                 <div x-show="!paymentSummary.isBalanced" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"
                      x-text="paymentSummary.errors[0] || 'تحقق من توازن المدفوع + الآجل'"></div>
 
+                <div x-show="creditLimitCheck.exceeded" class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold space-y-1">
+                    <div class="font-bold flex items-center gap-1.5 text-rose-700">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="12" y1="8" x2="12" y2="12" />
+                            <line x1="12" y1="16" x2="12.01" y2="16" />
+                        </svg>
+                        <span>لا يمكن إتمام البيع الآجل — تم تجاوز سقف الدين المسموح للعميل!</span>
+                    </div>
+                    <div class="text-[11px] text-rose-700/90 tabular-nums" x-text="creditLimitCheck.message"></div>
+                </div>
+
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100">
                     <div class="text-xs text-gray-600 tabular-nums">
                         صافي المدفوع: <strong class="text-slate-900" x-text="fmtMoney(paymentSummary.paidAmount)"></strong> + آجل: <strong class="text-amber-800" x-text="fmtMoney(paymentSummary.creditAmount)"></strong>
                     </div>
-                    <button type="button" @click="submitPaymentModal()" :disabled="!paymentSummary.isBalanced"
+                    <button type="button" @click="submitPaymentModal()" :disabled="!paymentSummary.isBalanced || creditLimitCheck.exceeded"
                             class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm shadow-xs transition-colors cursor-pointer">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M20 6 9 17l-5-5" />

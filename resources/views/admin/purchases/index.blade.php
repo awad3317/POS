@@ -49,6 +49,7 @@
                         <th class="px-4 py-3">المدفوع</th>
                         <th class="px-4 py-3">الآجل</th>
                         <th class="px-4 py-3">التاريخ</th>
+                        <th class="px-4 py-3 text-left">فاتورة رسمية</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -86,10 +87,16 @@
                             <td class="px-4 py-3.5 text-gray-500 font-mono tabular-nums whitespace-nowrap">
                                 {{ $p->purchased_at?->format('Y-m-d H:i') }}
                             </td>
+                            <td class="px-4 py-3.5 text-left whitespace-nowrap">
+                                <a href="{{ route('purchases.invoice', $p->id) }}"
+                                   class="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800">
+                                    <span>📄 مستند رسمي</span>
+                                </a>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-14 text-center">
+                            <td colspan="8" class="px-4 py-14 text-center">
                                 <div class="w-12 h-12 rounded-2xl bg-gray-100 text-gray-400 mx-auto mb-3 flex items-center justify-center">
                                     <svg class="w-5.5 h-5.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />

@@ -5,7 +5,7 @@
 @section('content')
 @php $sym = $store->currency_symbol; @endphp
 
-<div class="space-y-6" x-data="{ addCust: false, settleCust: null }">
+<div class="space-y-6" x-data="{ addCust: false, settleCust: null, editCust: null }">
 
     <!-- Top Summary & Search / Actions Row -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -102,8 +102,12 @@
                                 {{ $c->phone ?? '—' }}
                             </td>
                             <td class="px-4 py-3.5 font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-                                {{ format_money($c->credit_limit, $store->decimal_places) }}
-                                <span class="text-[11px] font-medium text-gray-400">{{ $sym }}</span>
+                                @if (\App\Support\MoneyMath::isPositive($c->credit_limit))
+                                    {{ format_money($c->credit_limit, $store->decimal_places) }}
+                                    <span class="text-[11px] font-medium text-gray-400">{{ $sym }}</span>
+                                @else
+                                    <span class="text-[11px] font-medium text-gray-400">بدون سقف (0)</span>
+                                @endif
                             </td>
                             <td class="px-4 py-3.5 whitespace-nowrap tabular-nums">
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold {{ $hasDebt ? 'bg-rose-50 text-rose-700 border border-rose-200/70' : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' }}">
@@ -113,6 +117,17 @@
                             </td>
                             <td class="px-4 py-3.5 whitespace-nowrap">
                                 <div class="flex items-center gap-1.5">
+                                    <button type="button"
+                                            data-cust="{{ json_encode(['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone ?? '', 'credit_limit' => format_input($c->credit_limit)]) }}"
+                                            @click="editCust = JSON.parse($el.dataset.cust)"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer">
+                                        <svg class="w-3.5 h-3.5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 20h9" />
+                                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                                        </svg>
+                                        <span>تعديل السقف</span>
+                                    </button>
+
                                     <button type="button"
                                             @click="settleCust = { id: {{ $c->id }}, name: '{{ addslashes($c->name) }}' }"
                                             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200/80 hover:border-emerald-600 text-[11px] font-semibold transition-colors cursor-pointer">
@@ -342,6 +357,84 @@
                 <button type="submit"
                         class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition-colors cursor-pointer">
                     تأكيد القبض
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Edit Customer / Credit Limit Modal -->
+    <div x-show="editCust"
+         style="display:none;"
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+        <form method="POST"
+              :action="`/customers/${editCust?.id}`"
+              @click.outside="editCust = null"
+              class="rounded-2xl border border-gray-200 bg-white shadow-xl max-w-md w-full overflow-hidden text-xs">
+            @csrf
+            @method('PUT')
+
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-700 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 20h9" />
+                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                        </svg>
+                    </div>
+                    <h3 class="font-bold text-sm text-slate-900 truncate">
+                        تعديل بيانات وسقف دين العميل
+                    </h3>
+                </div>
+                <button type="button"
+                        @click="editCust = null"
+                        class="p-1.5 rounded-lg text-gray-400 hover:text-slate-700 hover:bg-gray-100 transition-colors cursor-pointer shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-3.5">
+                <div class="space-y-1.5">
+                    <label class="block font-semibold text-slate-700">
+                        اسم العميل <span class="text-rose-600">*</span>
+                    </label>
+                    <input type="text"
+                           name="name"
+                           required
+                           :value="editCust?.name || ''"
+                           class="w-full rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 text-xs text-slate-900 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 focus:outline-none transition-colors">
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block font-semibold text-slate-700">رقم الهاتف / واتساب</label>
+                    <input type="text"
+                           name="phone"
+                           :value="editCust?.phone || ''"
+                           class="w-full rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 text-xs font-mono text-slate-900 tabular-nums focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 focus:outline-none transition-colors">
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block font-semibold text-slate-700">السقف الائتماني المسموح ({{ $sym }})</label>
+                    <input type="number"
+                           step="any"
+                           min="0"
+                           name="credit_limit"
+                           :value="editCust?.credit_limit ?? '0'"
+                           class="w-full rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 text-xs font-bold text-slate-900 tabular-nums focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 focus:outline-none transition-colors">
+                    <p class="text-[11px] text-gray-500">أدخل السقف الأقصى للدين المسموح به (مثلاً 5000)، أو 0 لإلغاء تحديد السقف.</p>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-gray-100 bg-[#F9FAFB] flex justify-end gap-2">
+                <button type="button"
+                        @click="editCust = null"
+                        class="px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-slate-700 font-semibold transition-colors cursor-pointer">
+                    إلغاء
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition-colors cursor-pointer">
+                    حفظ التعديلات
                 </button>
             </div>
         </form>

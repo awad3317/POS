@@ -30,6 +30,7 @@ import {
 } from '../../resources/js/pos/pos-whatsapp.js';
 import {
     createPosApp,
+    evaluateCustomerCreditLimit,
     formatInputMoney,
     formatInputQty,
 } from '../../resources/js/pos/pos-app.js';
@@ -528,4 +529,78 @@ test('POS input formatters strip trailing .0000/.000 across cart, Yemeni payment
     app.openDrawerModal('1500.0000');
     assert.equal(app.drawerForm.amount, '1500');
 });
+
+test('Customer credit_limit enforcement strictly blocks credit sales exceeding 5000 limit in POS modal and checkout', async () => {
+    const cust = {
+        id: 7,
+        name: 'صالح العمري',
+        phone: '777123456',
+        credit_limit: '5000.0000',
+        current_balance: '2000.0000',
+    };
+
+    // Exact ceiling (2000 + 3000 = 5000) is allowed
+    const allowedCheck = evaluateCustomerCreditLimit(cust, '3000');
+    assert.equal(allowedCheck.hasLimit, true);
+    assert.equal(allowedCheck.exceeded, false);
+    assert.equal(allowedCheck.availableCredit, '3000.0000');
+    assert.equal(allowedCheck.newBalance, '5000.0000');
+
+    // Exceeding ceiling by even 1 YER (2000 + 3001 = 5001 > 5000) is blocked
+    const blockedCheck = evaluateCustomerCreditLimit(cust, '3001');
+    assert.equal(blockedCheck.exceeded, true);
+    assert.equal(blockedCheck.exceededBy, '1.0000');
+
+    // Verify createPosApp blocks submitPaymentModal() when credit_limit (5000) is exceeded
+    const app = createPosApp({
+        store: { name: 'تيار بلس', currency_symbol: 'ر.ي', decimal_places: 0 },
+    });
+    app.$nextTick = (fn) => fn && fn();
+    app.$refs = {};
+    app.isOnline = false;
+    app.activeShift = { client_uuid: generateUuidV7(), expected_cash: '10000.0000', status: 'open' };
+
+    let finalizeCalled = false;
+    app.finalizeSale = async () => {
+        finalizeCalled = true;
+    };
+
+    app.selectProductFromGrid({
+        id: 201,
+        type: 'simple',
+        name: 'صنف تجريبي 6000',
+        barcode: '6280000000201',
+        sale_price: '6000.0000',
+        purchase_price: '4000.0000',
+        tax_rate: '0.00',
+        is_active: true,
+    });
+
+    app.openPaymentModal();
+    app.selectedCustomer = {
+        id: 8,
+        name: 'محمد الحداد',
+        credit_limit: '5000.0000',
+        current_balance: '0.0000',
+    };
+    app.clearCashPayment();
+    app.setRemainingAsCredit(); // creditAmountInput = '6000' > credit_limit '5000'
+
+    assert.equal(app.paymentSummary.isBalanced, true);
+    assert.equal(app.creditLimitCheck.exceeded, true);
+    assert.equal(app.creditLimitCheck.availableCredit, '5000.0000');
+
+    await app.submitPaymentModal();
+    assert.equal(finalizeCalled, false, 'submitPaymentModal must block checkout when credit_limit is exceeded');
+    assert.equal(app.toast?.type, 'error');
+
+    // Paying 1000 cash + 5000 credit brings credit within 5000 limit -> allowed!
+    app.paymentRows[0].amount = '1000';
+    app.setRemainingAsCredit(); // creditAmountInput = '5000' == credit_limit '5000'
+    assert.equal(app.creditLimitCheck.exceeded, false);
+
+    await app.submitPaymentModal();
+    assert.equal(finalizeCalled, true, 'submitPaymentModal allows checkout when credit <= credit_limit');
+});
+
 

@@ -50,6 +50,13 @@ class CustomerController extends Controller
         ]);
 
         $opening = MoneyMath::money((string) ($validated['opening_balance'] ?? '0'));
+        $creditLimit = MoneyMath::money((string) ($validated['credit_limit'] ?? '0'));
+
+        if (MoneyMath::isPositive($creditLimit) && MoneyMath::isGreaterThan($opening, $creditLimit)) {
+            return back()
+                ->withInput()
+                ->withErrors(['opening_balance' => 'لا يمكن أن يتجاوز رصيد الدين الافتتاحي السقف الائتماني المسموح للعميل.']);
+        }
 
         Customer::forStore($request->user()->store_id)->create([
             'store_id' => $request->user()->store_id,
@@ -58,7 +65,7 @@ class CustomerController extends Controller
             'whatsapp' => $validated['whatsapp'] ?? ($validated['phone'] ?? null),
             'address' => $validated['address'] ?? null,
             'opening_balance' => $opening,
-            'credit_limit' => MoneyMath::money((string) ($validated['credit_limit'] ?? '0')),
+            'credit_limit' => $creditLimit,
             'current_balance' => $opening,
             'notes' => $validated['notes'] ?? null,
         ]);
@@ -80,13 +87,13 @@ class CustomerController extends Controller
         $customer->update([
             'name' => $validated['name'],
             'phone' => $validated['phone'] ?? null,
-            'whatsapp' => $validated['whatsapp'] ?? null,
-            'address' => $validated['address'] ?? null,
+            'whatsapp' => $validated['whatsapp'] ?? ($validated['phone'] ?? $customer->whatsapp),
+            'address' => array_key_exists('address', $validated) ? $validated['address'] : $customer->address,
             'credit_limit' => MoneyMath::money((string) ($validated['credit_limit'] ?? '0')),
-            'notes' => $validated['notes'] ?? null,
+            'notes' => array_key_exists('notes', $validated) ? $validated['notes'] : $customer->notes,
         ]);
 
-        return redirect()->route('customers.index')->with('success', 'تم تحديث بيانات العميل.');
+        return redirect()->route('customers.index')->with('success', 'تم تحديث بيانات وسقف دين العميل بنجاح.');
     }
 
     public function recordSettlement(Request $request, Customer $customer): RedirectResponse
@@ -128,6 +135,8 @@ class CustomerController extends Controller
                 'type' => $o->type === 'sale' ? 'فاتورة آجل' : 'مرتجع آجل',
                 'reference' => $o->invoice_number,
                 'signed_amount' => $signed,
+                'document_url' => route('orders.invoice', $o->id),
+                'document_label' => 'فاتورة رسمية',
             ];
         }
         foreach ($settlements as $s) {
@@ -137,6 +146,8 @@ class CustomerController extends Controller
                 'type' => "سند قبض ({$s->method})",
                 'reference' => $s->reference_number ?? "PAY-{$s->id}",
                 'signed_amount' => MoneyMath::negate($s->amount),
+                'document_url' => route('vouchers.receipt.show', $s->id),
+                'document_label' => 'سند قبض رسمي',
             ];
         }
 

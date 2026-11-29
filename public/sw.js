@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tayar-plus-v5';
+const CACHE_NAME = 'tayar-plus-v6';
 const STATIC_CACHE = `${CACHE_NAME}-static`;
 const PAGE_CACHE = `${CACHE_NAME}-pages`;
 

@@ -99,6 +99,7 @@
                         <th class="px-4 py-3">القيمة</th>
                         <th class="px-4 py-3">الرصيد التراكمي</th>
                         <th class="px-4 py-3">ملاحظات</th>
+                        <th class="px-4 py-3 text-left print:hidden">السند الرسمي</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -127,10 +128,18 @@
                             <td class="px-4 py-3.5 text-gray-500">
                                 {{ $row['notes'] ?: '—' }}
                             </td>
+                            <td class="px-4 py-3.5 text-left whitespace-nowrap print:hidden">
+                                @if(!empty($row['id']))
+                                    <a href="{{ route('vouchers.employee.show', $row['id']) }}"
+                                       class="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 hover:bg-slate-100">
+                                        <span>📄 سند رسمي</span>
+                                    </a>
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-14 text-center">
+                            <td colspan="7" class="px-4 py-14 text-center">
                                 <div class="w-11 h-11 rounded-2xl bg-gray-100 text-gray-400 mx-auto mb-3 flex items-center justify-center">
                                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />

@@ -89,6 +89,68 @@ export function formatInputQty(val) {
     }
 }
 
+/**
+ * Evaluates whether a credit sale exceeds a customer's allowed credit_limit using exact Decimal.js math.
+ * Note: credit_limit > 0 enforces a strict ceiling; credit_limit == 0 means no ceiling is configured.
+ */
+export function evaluateCustomerCreditLimit(customer, creditAmount) {
+    let creditDec = new PosDecimal('0');
+    try {
+        creditDec = new PosDecimal(toMoney(creditAmount ?? '0'));
+    } catch {
+        creditDec = new PosDecimal('0');
+    }
+
+    if (!customer) {
+        return {
+            hasCustomer: false,
+            hasLimit: false,
+            exceeded: false,
+            creditAmount: creditDec.toFixed(4),
+            currentBalance: '0.0000',
+            creditLimit: '0.0000',
+            newBalance: creditDec.toFixed(4),
+            availableCredit: '0.0000',
+            exceededBy: '0.0000',
+        };
+    }
+
+    let currentBal = new PosDecimal('0');
+    let limit = new PosDecimal('0');
+    try {
+        currentBal = new PosDecimal(toMoney(customer.current_balance ?? '0'));
+    } catch {
+        currentBal = new PosDecimal('0');
+    }
+    try {
+        limit = new PosDecimal(toMoney(customer.credit_limit ?? '0'));
+    } catch {
+        limit = new PosDecimal('0');
+    }
+
+    const hasLimit = limit.gt(0);
+    const newBal = currentBal.add(creditDec).toDecimalPlaces(4, PosDecimal.ROUND_HALF_UP);
+    const available = hasLimit
+        ? PosDecimal.max(new PosDecimal('0'), limit.sub(currentBal)).toDecimalPlaces(4, PosDecimal.ROUND_HALF_UP)
+        : new PosDecimal('0');
+    const exceeded = hasLimit && creditDec.gt(0) && newBal.gt(limit);
+    const exceededBy = exceeded
+        ? newBal.sub(limit).toDecimalPlaces(4, PosDecimal.ROUND_HALF_UP)
+        : new PosDecimal('0');
+
+    return {
+        hasCustomer: true,
+        hasLimit,
+        exceeded,
+        creditAmount: creditDec.toFixed(4),
+        currentBalance: currentBal.toFixed(4),
+        creditLimit: limit.toFixed(4),
+        newBalance: newBal.toFixed(4),
+        availableCredit: available.toFixed(4),
+        exceededBy: exceededBy.toFixed(4),
+    };
+}
+
 async function hashPinSafe(pin, salt = 'yemen-pos-pin') {
     const input = `${salt}:${String(pin ?? '').trim()}`;
     try {
@@ -607,6 +669,18 @@ export function createPosApp(bootConfig = {}) {
                 activeRows,
                 this.creditAmountInput || '0',
             );
+        },
+
+        get creditLimitCheck() {
+            const check = evaluateCustomerCreditLimit(this.selectedCustomer, this.paymentSummary.creditAmount);
+            const sym = this.currencySymbol();
+            const message = check.exceeded
+                ? `تجاوز السقف الائتماني للعميل (${this.selectedCustomer?.name || ''})! السقف المسموح: ${this.fmtMoney(check.creditLimit)} ${sym} | الرصيد الحالي: ${this.fmtMoney(check.currentBalance)} ${sym} | المتاح للآجل: ${this.fmtMoney(check.availableCredit)} ${sym}`
+                : '';
+            return {
+                ...check,
+                message,
+            };
         },
 
         focusBarcodeInput() {
@@ -1236,6 +1310,11 @@ export function createPosApp(bootConfig = {}) {
             this.newCustomerForm = { name: '', phone: '', credit_limit: this.formatInputMoney('0'), address: '' };
             this.paymentOverridePin = this.managerOverridePin || '';
             this.modal = 'payment';
+
+            // Pull latest customer balances & credit limits immediately when online
+            if (this.isOnline && this.terminalToken && this.syncEngine) {
+                this.syncEngine.syncNow({ forceBootstrap: false }).catch(() => {});
+            }
         },
 
         applyBanknote(denomination) {
@@ -1414,6 +1493,11 @@ export function createPosApp(bootConfig = {}) {
                 this.showToast('error', 'يرجى اختيار عميل أو إنشاء عميل آجل جديد.');
                 return;
             }
+            const limitCheck = this.creditLimitCheck;
+            if (limitCheck.exceeded) {
+                this.showToast('error', limitCheck.message);
+                return;
+            }
             if (comp.requiresCostOverride && !this.canOverrideDiscounts()) {
                 if (!/^\d{4}$/.test(String(this.paymentOverridePin || '').trim())) {
                     this.showToast('error', 'البيع أقل من حد التكلفة يتطلب إدخال رمز موافقة المدير (4 أرقام).');
@@ -1449,6 +1533,16 @@ export function createPosApp(bootConfig = {}) {
 
             if (new PosDecimal(payCheck.creditAmount).gt(0) && !this.selectedCustomer) {
                 this.showToast('error', 'يلزم تحديد العميل لإتمام البيع الآجل.');
+                return;
+            }
+
+            const limitCheck = evaluateCustomerCreditLimit(this.selectedCustomer, payCheck.creditAmount);
+            if (limitCheck.exceeded) {
+                const sym = this.currencySymbol();
+                this.showToast(
+                    'error',
+                    `تجاوز السقف الائتماني للعميل! السقف المسموح: ${this.fmtMoney(limitCheck.creditLimit)} ${sym} — المتاح للآجل: ${this.fmtMoney(limitCheck.availableCredit)} ${sym}`,
+                );
                 return;
             }
 

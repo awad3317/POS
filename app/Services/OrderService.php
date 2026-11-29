@@ -14,6 +14,7 @@ use App\Models\Shift;
 use App\Models\Store;
 use App\Models\Terminal;
 use App\Models\User;
+use App\Support\DisplayFormat;
 use App\Support\MoneyMath;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -287,15 +288,24 @@ class OrderService
 
                 $newCustomerBalance = MoneyMath::add($customer->current_balance, $creditAmount);
                 $isOfflineSync = (bool) ($data['is_offline_sync'] ?? false);
+                $overrideCreditLimit = (bool) ($data['override_credit_limit'] ?? false)
+                    && ($discountOverrideBy !== null || $actor->can('pos.override_discounts'));
 
                 if (
                     MoneyMath::isPositive($customer->credit_limit)
                     && MoneyMath::isGreaterThan($newCustomerBalance, $customer->credit_limit)
                     && ! $isOfflineSync
-                    && ! $discountOverrideBy
-                    && ! $actor->can('pos.override_discounts')
+                    && ! $overrideCreditLimit
                 ) {
-                    throw ValidationException::withMessages(['credit_amount' => 'Customer credit limit exceeded.']);
+                    throw ValidationException::withMessages([
+                        'credit_amount' => sprintf(
+                            'تم تجاوز سقف الدين المسموح للعميل (%s %s). الرصيد بعد الفاتورة (%s %s) أكبر من السقف المسموح.',
+                            DisplayFormat::formatMoney($customer->credit_limit, $store->decimal_places),
+                            $store->currency_symbol,
+                            DisplayFormat::formatMoney($newCustomerBalance, $store->decimal_places),
+                            $store->currency_symbol,
+                        ),
+                    ]);
                 }
 
                 $customer->current_balance = $newCustomerBalance;

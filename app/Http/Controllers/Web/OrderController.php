@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Shift;
 use App\Services\ReturnService;
+use App\Support\ArabicMoneyWords;
 use App\Support\WhatsAppLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,16 @@ class OrderController extends Controller
         $whatsappUrl = WhatsAppLink::forOrder($order, $store);
 
         return view('admin.orders.show', compact('store', 'order', 'openShifts', 'whatsappUrl'));
+    }
+
+    public function officialInvoice(Request $request, Order $order): View
+    {
+        $store = $request->user()->store;
+        $order->load(['customer', 'user', 'terminal', 'branch', 'items', 'payments']);
+        $amountWords = ArabicMoneyWords::toWords($order->total_amount, $store->currency_code, $store->decimal_places);
+        $whatsappUrl = WhatsAppLink::forOrder($order, $store);
+
+        return view('admin.documents.invoice', compact('store', 'order', 'amountWords', 'whatsappUrl'));
     }
 
     public function recordReturn(Request $request, Order $order): RedirectResponse

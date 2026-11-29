@@ -95,6 +95,7 @@
                         <th class="px-4 py-3">المرجع</th>
                         <th class="px-4 py-3">القيمة</th>
                         <th class="px-4 py-3">الرصيد التراكمي</th>
+                        <th class="px-4 py-3 text-left print:hidden">المستند الرسمي</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -119,10 +120,18 @@
                                 {{ format_money($ev['running_balance'], $store->decimal_places) }}
                                 <span class="text-[11px] font-medium text-gray-400">{{ $sym }}</span>
                             </td>
+                            <td class="px-4 py-3.5 text-left whitespace-nowrap print:hidden">
+                                @if(!empty($ev['document_url']))
+                                    <a href="{{ $ev['document_url'] }}"
+                                       class="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800">
+                                        <span>📄 {{ $ev['document_label'] ?? 'عرض' }}</span>
+                                    </a>
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-14 text-center">
+                            <td colspan="6" class="px-4 py-14 text-center">
                                 <div class="w-11 h-11 rounded-2xl bg-gray-100 text-gray-400 mx-auto mb-3 flex items-center justify-center">
                                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />

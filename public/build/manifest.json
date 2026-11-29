@@ -3,12 +3,12 @@
     "file": "assets/module.esm-kwW7fiIL.js",
     "name": "module.esm"
   },
-  "_pos-print-BoCDDSly.js": {
-    "file": "assets/pos-print-BoCDDSly.js",
+  "_pos-print-DskBNJ2e.js": {
+    "file": "assets/pos-print-DskBNJ2e.js",
     "name": "pos-print"
   },
   "resources/css/app.css": {
-    "file": "assets/app-B9KHyvAL.css",
+    "file": "assets/app-BFiTTI8j.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
@@ -22,23 +22,23 @@
     ]
   },
   "resources/js/barcodes.js": {
-    "file": "assets/barcodes-CCNU_zj3.js",
+    "file": "assets/barcodes-CaJrEgLg.js",
     "name": "barcodes",
     "src": "resources/js/barcodes.js",
     "isEntry": true,
     "imports": [
       "_module.esm-kwW7fiIL.js",
-      "_pos-print-BoCDDSly.js"
+      "_pos-print-DskBNJ2e.js"
     ]
   },
   "resources/js/pos.js": {
-    "file": "assets/pos-BsJ7ZsaE.js",
+    "file": "assets/pos-DjBMsqg6.js",
     "name": "pos",
     "src": "resources/js/pos.js",
     "isEntry": true,
     "imports": [
       "_module.esm-kwW7fiIL.js",
-      "_pos-print-BoCDDSly.js"
+      "_pos-print-DskBNJ2e.js"
     ]
   }
 }

@@ -59,10 +59,16 @@
                                 {{ $o->sold_at?->format('Y-m-d H:i') }}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-left">
-                                <a href="{{ route('orders.show', $o->id) }}"
-                                   class="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
-                                    <span>التفاصيل / مرتجع</span>
-                                </a>
+                                <div class="inline-flex items-center gap-1.5">
+                                    <a href="{{ route('orders.invoice', $o->id) }}"
+                                       class="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-slate-800">
+                                        <span>📄 فاتورة رسمية</span>
+                                    </a>
+                                    <a href="{{ route('orders.show', $o->id) }}"
+                                       class="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
+                                        <span>التفاصيل / مرتجع</span>
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     @empty
